@@ -24,6 +24,8 @@ namespace TED.Interpreter
         /// Matching mode (opcode) used by the match, e.g. read, write, ignore.
         /// </summary>
         public Opcode Opcode { get; }
+
+        public MatchBounds BoundsUntyped { get; }
     }
 
     
@@ -38,10 +40,14 @@ namespace TED.Interpreter
         /// </summary>
         Read,
         /// <summary>
-        /// The argument is a variable that has not yet been bound to a variable.
+        /// The argument is a variable that has not yet been bound to a value.
         /// So write the value into the variable's ValueCell
         /// </summary>
         Write,
+        /// <summary>
+        /// Like Write but test against bounds
+        /// </summary>
+        WriteBounded,
         /// <summary>
         /// The value is a constant stored in a ValueCell, so match the value passed to the one in the ValueCell
         /// </summary>
@@ -51,6 +57,56 @@ namespace TED.Interpreter
         /// </summary>
         Ignore
     };
+
+    public abstract class MatchBounds
+    {
+        public readonly bool LowerBoundInclusive;
+        public readonly bool UpperBoundInclusive;
+
+        protected MatchBounds(bool lowerBoundInclusive, bool upperBoundInclusive)
+        {
+            LowerBoundInclusive = lowerBoundInclusive;
+            UpperBoundInclusive = upperBoundInclusive;
+        }
+
+        public abstract ValueCell? LowerBoundUntyped { get; }
+        public abstract ValueCell? UpperBoundUntyped { get; }
+    }
+
+    internal class MatchBounds<T> : MatchBounds
+    {
+        public readonly ValueCell<T>? LowerBound;
+
+        public override ValueCell? LowerBoundUntyped => LowerBound;
+
+        public readonly ValueCell<T>? UpperBound;
+
+        public override ValueCell? UpperBoundUntyped => UpperBound;
+
+        public MatchBounds(ValueCell<T>? lowerBound, bool lowerBoundInclusive, ValueCell<T>? upperBound, bool upperBoundInclusive)
+            : base(lowerBoundInclusive, upperBoundInclusive)
+        {
+            LowerBound = lowerBound;
+            UpperBound = upperBound;
+        }
+
+        public bool WithinBounds(T value)
+        {
+            if (LowerBound != null)
+            {
+                var cmp = System.Collections.Generic.Comparer<T>.Default.Compare(value, LowerBound.Value);
+                if (cmp < 0 || (!LowerBoundInclusive && cmp == 0))
+                    return false;
+            }
+            if (UpperBound != null)
+            {
+                var cmp = System.Collections.Generic.Comparer<T>.Default.Compare(value, UpperBound.Value);
+                if (cmp > 0 || (!UpperBoundInclusive && cmp == 0))
+                    return false;
+            }
+            return true;
+        }
+    }
 
     /// <summary>
     /// Represents an instance of an argument being passed to a predicate
@@ -63,7 +119,7 @@ namespace TED.Interpreter
     /// </summary>
     /// <typeparam name="T"></typeparam>
     [DebuggerDisplay("{DebuggerDisplay}")]
-    public readonly struct MatchOperation<T> : IMatchOperation
+    internal readonly struct MatchOperation<T> : IMatchOperation
     {
 
         /// <summary>
@@ -76,15 +132,20 @@ namespace TED.Interpreter
         /// </summary>
         public readonly ValueCell<T> ValueCell;
 
+        public readonly MatchBounds<T>? Bounds;
+
+        public MatchBounds BoundsUntyped => Bounds;
+
         /// <summary>
         /// Are we comparing to a known value?
         /// </summary>
         public bool IsInstantiated => opcode == Opcode.Read || opcode == Opcode.Constant;
 
-        private MatchOperation(Opcode opcode, ValueCell<T> valueCell)
+        private MatchOperation(Opcode opcode, ValueCell<T> valueCell, MatchBounds<T>? bounds = null)
         {
             this.opcode = opcode;
-            this.ValueCell = valueCell;
+            ValueCell = valueCell;
+            Bounds = bounds;
         }
 
         /// <summary>
@@ -104,6 +165,12 @@ namespace TED.Interpreter
         /// </summary>
         public static MatchOperation<T> Write(ValueCell<T> value) =>
             new MatchOperation<T>(Opcode.Write, value);
+
+        /// <summary>
+        /// Like Write, but requires a bound to succeed.
+        /// </summary>
+        public static MatchOperation<T> WriteBounded(ValueCell<T> value, ValueCell<T>? lowerBound, bool lowerBoundInclusive, ValueCell<T>? upperBound, bool upperBoundInclusive) =>
+            new MatchOperation<T>(Opcode.WriteBounded, value, new MatchBounds<T>(lowerBound, lowerBoundInclusive, upperBound, upperBoundInclusive));
 
         /// <summary>
         /// Write the value of the variable or constant in the MatchOperation to the specified location
@@ -126,6 +193,10 @@ namespace TED.Interpreter
                 case Opcode.Write:
                     ValueCell.Value = target;
                     return true;
+
+                case Opcode.WriteBounded:
+                    ValueCell.Value = target;
+                    return Bounds!.WithinBounds(target);
 
                 case Opcode.Constant:
                 case Opcode.Read:
@@ -175,6 +246,9 @@ namespace TED.Interpreter
 
                 case Opcode.Write:
                     return $"out {ValueCell.Name}";
+
+                case Opcode.WriteBounded:
+                    return $"out bounded {ValueCell.Name}";
 
                 default:
                     throw new InvalidDataException("Invalid opcode in MatchInstruction");

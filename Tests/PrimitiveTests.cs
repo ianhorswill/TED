@@ -101,7 +101,7 @@ namespace Tests
             var v = new TablePredicate<int, int>("v", x, y);
 
             u[x,y].If(t[x,y], !s[x,y]);
-            v[x,y].If(t[x,y], !(x < y));
+            v[x,y].If(t[x,y], !(Goal)(x < y));
 
             var hits = u.ToArray();
             for (var j = 0; j < 10; j++)

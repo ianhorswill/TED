@@ -6,10 +6,13 @@ namespace TED
     /// <summary>
     /// Base class for terms whose value is of type T but where the value is computed from other Terms by some function.
     /// </summary>
-    public abstract class FunctionalExpression<T> : Term<T>, IFunctionalExpression
+    public abstract class FunctionalExpression<T> : UnboundedTerm<T>, IFunctionalExpression
     {
+        ///<inheritdoc />
+        public override bool RequiresHoisting => true;
+
         /// <inheritdoc />
-        public (Term Expression, Term Var, Goal EvalGoal) HoistInfo()
+        public override (Term Expression, Term Replacement, Goal EvalGoal) HoistInfo()
         {
             var v = new Var<T>(Language.Gensym("temp"));
             return (this, v, Language.Eval(v, this));

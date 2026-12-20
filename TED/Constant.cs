@@ -8,7 +8,7 @@ namespace TED
     /// <summary>
     /// Terms that represent constants of type T
     /// </summary>
-    public sealed class Constant<T> : Term<T>, IConstant
+    public sealed class Constant<T> : UnboundedTerm<T>, IConstant
     {
         /// <summary>
         /// The actual constant

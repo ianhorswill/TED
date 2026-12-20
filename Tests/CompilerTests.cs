@@ -175,6 +175,58 @@ namespace Tests
         }
 
         [TestMethod]
+        public void EvalWriteBounded()
+        {
+            var program = new Simulation(nameof(EvalWriteBounded));
+            program.BeginPredicates();
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var t = new TablePredicate<int, int>("t", x, y);
+            for (var i = 0; i < 10; i++)
+            for (var j = 0; j < 10; j++)
+                t.AddRow(i + j, j);
+
+            var result = Predicate("result", x).If(t[x, y > 8]);
+            program.EndPredicates();
+            program.Update();
+            var interpreted = result.ToArray();
+            new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
+            Compiler.Link(program);
+            result.ForceRecompute();
+            var compiled = result.ToArray();
+            CollectionAssert.AreEqual(interpreted, compiled);
+        }
+
+        //[TestMethod]
+        //public void EvalWriteRangeBounded()
+        //{
+        //    var program = new Simulation(nameof(EvalWriteRangeBounded));
+        //    program.BeginPredicates();
+        //    var person = (Var<string>)"person";
+        //    var age = (Var<int>)"age";
+        //    var t = new TablePredicate<string, int>("t", person, age);
+        //    t.AddRows([
+        //        ("fred", 18),
+        //        ("jane", 21),
+        //        ("morris", 70),
+        //        ("jeet", 36),
+        //        ("jaime", 25),
+        //        ("myra", 40),
+        //        ("jesus", 55)
+        //    ]);
+
+        //    var result = Predicate("result", person).If(t[person, age.InClosedOpen(30, 50)]);
+        //    program.EndPredicates();
+        //    program.Update();
+        //    var interpreted = result.ToArray();
+        //    new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
+        //    Compiler.Link(program);
+        //    result.ForceRecompute();
+        //    var compiled = result.ToArray();
+        //    CollectionAssert.AreEqual(interpreted, compiled);
+        //}
+
+        [TestMethod]
         public void EvalRead()
         {
             var i = (Var<int>)"i";

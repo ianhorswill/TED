@@ -12,7 +12,7 @@ namespace TED
     /// </summary>
     /// <typeparam name="T">Type of the variable's value</typeparam>
     [DebuggerDisplay("{DebugName}")]
-    public class Var<T> : Term<T>, IColumnSpec<T>, IVariable, IDefinitionArgument<T>
+    public class Var<T> : UnboundedTerm<T>, IColumnSpec<T>, IVariable, IDefinitionArgument<T>
     {
         /// <summary>
         /// Make a new variable
@@ -35,7 +35,7 @@ namespace TED
         public string VariableName => Name;
 
         /// <inheritdoc />
-        public Goal EquateTo(Term t) => this == (Term<T>)t;
+        public Goal EquateTo(Term t) => this == (UnboundedTerm<T>)t;
 
         /// <summary>
         /// Make a TED variable of the specified type and name
@@ -119,5 +119,35 @@ namespace TED
 
         /// <inheritdoc />
         public override string ToSourceExpression(Compiler.Compiler _) => Name;
+
+        /// <summary>
+        /// Make a bounded variable that represents the constraint that this variable is less than the specified bound
+        /// This may only be used as an argument to a column of a table that has an ordered index.
+        /// </summary>
+        public static BoundedVariable<T> operator <(Var<T> v, UnboundedTerm<T> bound) => new(v, null, false, bound, false);
+        /// <summary>
+        /// Make a bounded variable that represents the constraint that this variable is greater than the specified bound
+        /// This may only be used as an argument to a column of a table that has an ordered index.
+        /// </summary>
+        public static BoundedVariable<T> operator >(Var<T> v, UnboundedTerm<T> bound) => new(v, bound, false, null, false);
+        /// <summary>
+        /// Make a bounded variable that represents the constraint that this variable is less than or equal to the specified bound
+        /// This may only be used as an argument to a column of a table that has an ordered index.
+        /// </summary>
+        public static BoundedVariable<T> operator <=(Var<T> v, UnboundedTerm<T> bound) => new(v, null, true, bound, true);
+        /// <summary>
+        /// Make a bounded variable that represents the constraint that this variable is greater than or equal to the specified bound
+        /// This may only be used as an argument to a column of a table that has an ordered index.
+        /// </summary>
+        public static BoundedVariable<T> operator >=(Var<T> v, UnboundedTerm<T> bound) => new(v, bound, true, null, true);
+
+        public BoundedVariable<T> InOpen(UnboundedTerm<T> lower, UnboundedTerm<T> upper) =>
+            new(this, lower, false, upper, false);
+        public BoundedVariable<T> InClosed(UnboundedTerm<T> lower, UnboundedTerm<T> upper) =>
+            new(this, lower, true, upper, true);
+        public BoundedVariable<T> InOpenClosed(UnboundedTerm<T> lower, UnboundedTerm<T> upper) =>
+            new(this, lower, false, upper, true);
+        public BoundedVariable<T> InClosedOpen(UnboundedTerm<T> lower, UnboundedTerm<T> upper) =>
+            new(this, lower, true, upper, false);
     }
 }

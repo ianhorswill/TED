@@ -90,6 +90,40 @@ namespace Tests
         }
 
         [TestMethod]
+        public void MatchWriteBounded()    
+        {
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var t = new TablePredicate<int, int>("t", x, y);
+            for (var i = 0; i < 10; i++)
+            for (var j = 0; j < 10; j++)
+                t.AddRow(i+j, j);
+
+            var result = Predicate("result", x).If(t[x, y > 8]);
+            CollectionAssert.AreEqual(new int[] { 9,10, 11, 12, 13,14,15,16,17,18}, result.ToArray());
+        }
+
+        [TestMethod]
+        public void MatchWriteRangeBounded()
+        {
+            var person = (Var<string>)"person";
+            var age = (Var<int>)"age";
+            var t = new TablePredicate<string, int>("t", person, age);
+            t.AddRows([
+                ("fred", 18),
+                ("jane", 21),
+                ("morris", 70),
+                ("jeet", 36),
+                ("jaime", 25),
+                ("myra", 40),
+                ("jesus", 55)
+            ]);
+
+            var result = Predicate("result", person).If(t[person, age.InClosedOpen(30,50)]);
+            CollectionAssert.AreEqual(new[] { "jeet", "myra" }, result.ToArray());
+        }
+
+        [TestMethod]
         public void CsvReaderTest()
         {
             var t = TablePredicate<string, int>.FromCsv("test", "../../../TestTable.csv", (Var<string>)"name", (Var<int>)"age");

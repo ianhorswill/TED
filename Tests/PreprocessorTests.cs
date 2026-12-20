@@ -17,7 +17,7 @@ namespace Tests
             var P = Predicate("P", n, m);
             var sum = Constant(1) + Constant(2);
             var g = P[1, sum];
-            CollectionAssert.AreEqual(new[] { sum }, Preprocessor.FunctionalExpressions(g).ToArray());
+            CollectionAssert.AreEqual(new[] { sum }, Preprocessor.ArgumentsToHoist(g).ToArray());
         }
 
         [TestMethod]

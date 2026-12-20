@@ -34,7 +34,7 @@ namespace TED.Interpreter
     /// </summary>
     /// <typeparam name="T1">Type of the goal's argument</typeparam>
     [DebuggerDisplay("{DebuggerDisplay}")]
-    public readonly struct Pattern<T1> : IPattern {
+    internal readonly struct Pattern<T1> : IPattern {
         /// <summary>
         /// Argument
         /// </summary>
@@ -107,7 +107,7 @@ namespace TED.Interpreter
     /// <typeparam name="T1">Type of the goal's first argument</typeparam>
     /// <typeparam name="T2">Type of the goal's second argument</typeparam>
     [DebuggerDisplay("{DebuggerDisplay}")]
-    public readonly struct Pattern<T1, T2> : IPattern {
+    internal readonly struct Pattern<T1, T2> : IPattern {
         /// <summary>
         /// First argument
         /// </summary>
@@ -189,7 +189,7 @@ namespace TED.Interpreter
     /// <typeparam name="T2">Type of the goal's second argument</typeparam>
     /// <typeparam name="T3">Type of the goal's third argument</typeparam>
     [DebuggerDisplay("{DebuggerDisplay}")]
-    public readonly struct Pattern<T1, T2, T3> : IPattern {
+    internal readonly struct Pattern<T1, T2, T3> : IPattern {
         /// <summary>
         /// First argument
         /// </summary>
@@ -281,7 +281,7 @@ namespace TED.Interpreter
     /// <typeparam name="T3">Type of the goal's third argument</typeparam>
     /// <typeparam name="T4">Type of the goal's fourth argument</typeparam>
     [DebuggerDisplay("{DebuggerDisplay}")]
-    public readonly struct Pattern<T1, T2, T3, T4> : IPattern {
+    internal readonly struct Pattern<T1, T2, T3, T4> : IPattern {
         /// <summary>
         /// First argument
         /// </summary>
@@ -384,7 +384,7 @@ namespace TED.Interpreter
     /// <typeparam name="T4">Type of the goal's fourth argument</typeparam>
     /// <typeparam name="T5">Type of the goal's fifth argument</typeparam>
     [DebuggerDisplay("{DebuggerDisplay}")]
-    public readonly struct Pattern<T1, T2, T3, T4, T5> : IPattern {
+    internal readonly struct Pattern<T1, T2, T3, T4, T5> : IPattern {
         /// <summary>
         /// First argument
         /// </summary>
@@ -495,7 +495,7 @@ namespace TED.Interpreter
     /// <typeparam name="T5">Type of the goal's fifth argument</typeparam>
     /// <typeparam name="T6">Type of the goal's sixth argument</typeparam>
     [DebuggerDisplay("{DebuggerDisplay}")]
-    public readonly struct Pattern<T1, T2, T3, T4, T5, T6> : IPattern {
+    internal readonly struct Pattern<T1, T2, T3, T4, T5, T6> : IPattern {
         /// <summary>
         /// First argument
         /// </summary>
@@ -626,7 +626,7 @@ namespace TED.Interpreter
     /// <typeparam name="T6">Type of the goal's sixth argument</typeparam>
     /// <typeparam name="T7">Type of the goal's seventh argument</typeparam>
     [DebuggerDisplay("{DebuggerDisplay}")]
-    public readonly struct Pattern<T1, T2, T3, T4, T5, T6, T7> : IPattern {
+    internal readonly struct Pattern<T1, T2, T3, T4, T5, T6, T7> : IPattern {
         /// <summary>
         /// First argument
         /// </summary>
@@ -765,7 +765,7 @@ namespace TED.Interpreter
     /// <typeparam name="T7">Type of the goal's seventh argument</typeparam>
     /// <typeparam name="T8">Type of the goal's either argument</typeparam>
     [DebuggerDisplay("{DebuggerDisplay}")]
-    public readonly struct Pattern<T1, T2, T3, T4, T5, T6, T7, T8> : IPattern {
+    internal readonly struct Pattern<T1, T2, T3, T4, T5, T6, T7, T8> : IPattern {
         /// <summary>
         /// First argument
         /// </summary>

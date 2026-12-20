@@ -1,0 +1,125 @@
+﻿using System;
+using TED.Interpreter;
+using TED.Preprocessing;
+using TED.Primitives;
+#pragma warning disable IDE0031
+
+namespace TED
+{
+    public enum BoundType
+    {
+        Upper,
+        Lower,
+        Range
+    };
+
+    public class BoundedVariable<T> : Term<T>
+    {
+        public BoundType BoundType
+        {
+            get
+            {
+                if (ReferenceEquals(LowerBound, null))
+                    return BoundType.Upper;
+                if (ReferenceEquals(UpperBound, null))
+                    return BoundType.Lower;
+                return BoundType.Range;
+            }
+        }
+
+        public readonly Var<T> Variable;
+
+        public readonly UnboundedTerm<T>? LowerBound;
+        public readonly bool LowerBoundInclusive;
+
+        public readonly UnboundedTerm<T>? UpperBound;
+        public readonly bool UpperBoundInclusive;
+        
+        public BoundedVariable(Var<T> variable, UnboundedTerm<T>? lowerBound, bool lowerBoundInclusive, UnboundedTerm<T>? upperBound, bool upperBoundInclusive)
+        {
+            Variable = variable;
+            LowerBound = lowerBound;
+            LowerBoundInclusive = lowerBoundInclusive;
+            UpperBound = upperBound;
+            UpperBoundInclusive = upperBoundInclusive;
+        }
+
+        private string MaybeEquals(bool inclusive) => inclusive ? "=" : "";
+
+        internal override Goal MakeComparison(string op, Term rhs)
+        {
+            throw new ArgumentException("Cannot compare bounded terms");
+        }
+
+        /// <inheritdoc />
+        public override string ToSourceExpression(Compiler.Compiler compiler)
+        {
+            if (!ReferenceEquals(LowerBound, null))
+            {
+                if (!ReferenceEquals(UpperBound, null))
+                {
+                    return $"{LowerBound.ToSourceExpression(compiler)} <{MaybeEquals(LowerBoundInclusive)} {Variable.ToSourceExpression(compiler)} <{MaybeEquals(UpperBoundInclusive)} {Variable.ToSourceExpression(compiler)} <= {UpperBound.ToSourceExpression(compiler)}";
+                }
+                return $"{Variable.ToSourceExpression(compiler)} >= {LowerBound.ToSourceExpression(compiler)}";
+            }
+            return $"{Variable.ToSourceExpression(compiler)} <= {UpperBound!.ToSourceExpression(compiler)}";
+        }
+
+        internal override Func<T> MakeEvaluator(GoalAnalyzer ga)
+        {
+            throw new InvalidOperationException("Bounded variable may only be used as an argument to an indexed column of a TablePredicate");
+        }
+
+        internal override Term<T> ApplySubstitution(Substitution s)
+            => new BoundedVariable<T>((Var<T>)Variable.ApplySubstitution(s),
+                ReferenceEquals(LowerBound,null)?null:(UnboundedTerm<T>)LowerBound.ApplySubstitution(s),
+                LowerBoundInclusive,
+                ReferenceEquals(UpperBound, null) ? null : (UnboundedTerm<T>)UpperBound.ApplySubstitution(s),
+                UpperBoundInclusive);
+
+        /// <summary>
+        /// Converts a bounded variable TERM formed by saying Variable &lt; Bound into a Goal that can be used in the body of a rule.
+        /// </summary>
+        public static implicit operator Goal(BoundedVariable<T> v)
+        {
+            var lowerOp = v.LowerBoundInclusive
+                ? ComparisonPrimitive<T>.GreaterThanEq
+                : ComparisonPrimitive<T>.GreaterThan;
+            var upperOp = v.UpperBoundInclusive ? ComparisonPrimitive<T>.LessThanEq : ComparisonPrimitive<T>.LessThan;
+            if (ReferenceEquals(v.LowerBound, null))
+                return upperOp[v.Variable, v.UpperBound!];
+            var comp = lowerOp[v.Variable, v.LowerBound];
+            if (ReferenceEquals(v.UpperBound, null))
+                return comp;
+            return AndPrimitive.Singleton[comp, upperOp[v.Variable, v.UpperBound!]];
+        }
+
+        /// <inheritdoc />
+        public override bool RequiresHoisting => LowerBound?.RequiresHoisting ?? (UpperBound?.RequiresHoisting ?? false);
+
+        ///// <inheritdoc />
+        //public override (Term Expression, Term Replacement, Goal EvalGoal) HoistInfo()
+        //{
+        //    var (_, replacement, evalGoal) = LowerBound.HoistInfo();
+        //    return (this, new BoundedVariable<T>(Variable, (Term<T>)replacement, Op), evalGoal);
+        //}
+
+        public static BoundedVariable<T> operator <(BoundedVariable<T> lower, UnboundedTerm<T> upperBound)
+            => lower.BoundType == BoundType.Lower
+                ? new BoundedVariable<T>(lower.Variable, lower.LowerBound, lower.LowerBoundInclusive, upperBound, false)
+                : throw new ArgumentException("Malformed range bound");
+        public static BoundedVariable<T> operator <=(BoundedVariable<T> lower, UnboundedTerm<T> upperBound)
+            => lower.BoundType == BoundType.Lower
+                ? new BoundedVariable<T>(lower.Variable, lower.LowerBound, lower.LowerBoundInclusive, upperBound, true)
+                : throw new ArgumentException("Malformed range bound");
+
+        public static BoundedVariable<T> operator >(BoundedVariable<T> upper, UnboundedTerm<T> lowerBound)
+            => upper.BoundType == BoundType.Upper
+                ? new BoundedVariable<T>(upper.Variable, lowerBound, false, upper.UpperBound, upper.UpperBoundInclusive)
+                : throw new ArgumentException("Malformed range bound");
+        public static BoundedVariable<T> operator >=(BoundedVariable<T> upper, UnboundedTerm<T> lowerBound)
+            => upper.BoundType == BoundType.Upper
+                ? new BoundedVariable<T>(upper.Variable, lowerBound, true, upper.UpperBound, upper.UpperBoundInclusive)
+                : throw new ArgumentException("Malformed range bound");
+    }
+}

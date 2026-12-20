@@ -390,7 +390,7 @@ namespace TED.Compiler
                 _ => $"({ArgumentExpressionsWithCommas(pattern)})"
             };
 
-        public string ArgumentExpression(IMatchOperation arg) => arg.Opcode switch
+        internal string ArgumentExpression(IMatchOperation arg) => arg.Opcode switch
         {
             Opcode.Constant => ToSourceExpression(arg.Cell.BoxedValue),
             Opcode.Read => arg.Cell.Name,
@@ -400,7 +400,7 @@ namespace TED.Compiler
 
         public IEnumerable<string> ArgumentExpressions(IPattern p) => ArgumentExpressions(p.Arguments); 
 
-        public IEnumerable<string> ArgumentExpressions(IEnumerable<IMatchOperation> args) =>
+        internal IEnumerable<string> ArgumentExpressions(IEnumerable<IMatchOperation> args) =>
             args.Select(ArgumentExpression);
 
         public string ArgumentExpressionsWithCommas(IPattern p) => string.Join(", ", ArgumentExpressions(p));
@@ -448,6 +448,20 @@ namespace TED.Compiler
 
                 case Opcode.Ignore:
                     break;
+                        
+                case Opcode.WriteBounded:
+                    var cell = patternArg.Cell.Name;
+                    Indented($"{cell} = {item};");
+                    var bounds = patternArg.BoundsUntyped;
+                    string MaybeEquals(bool b) => b ? "=" : "";
+                    if (!ReferenceEquals(bounds.LowerBoundUntyped, null))
+                        Indented($"if ({cell} <{MaybeEquals(!bounds.LowerBoundInclusive)} {bounds.LowerBoundUntyped.ReadExpression(this)}) {fail.Invoke};");
+                    if (!ReferenceEquals(bounds.UpperBoundUntyped, null))
+                        Indented($"if ({cell} >{MaybeEquals(!bounds.UpperBoundInclusive)} {bounds.UpperBoundUntyped.ReadExpression(this)}) {fail.Invoke};");
+                    break;
+
+                default:
+                    throw new ArgumentOutOfRangeException();
             }
         }
 

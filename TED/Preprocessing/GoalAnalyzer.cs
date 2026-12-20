@@ -83,16 +83,32 @@ namespace TED.Preprocessing
         /// <param name="term">The term</param>
         /// <returns>A MatchOperation with the right opcode (read, write, or constant) and ValueCell to match this argument to this call.</returns>
         /// <exception cref="InvalidOperationException">If this is a term that can't be used as an argument</exception>
-        public MatchOperation<T> Emit<T>(Term<T> term)
+        internal MatchOperation<T> Emit<T>(Term<T> term)
         {
             if (term is Constant<T> c)
                 return MatchOperation<T>.Constant(c.Value);
             // it's a variable
-            if (!(term is Var<T> v))
-                throw new InvalidOperationException($"{term} cannot be used as an argument to a predicate because it is not a constant or a variable");
+            var v = term as Var<T>;
+            var bv = term as BoundedVariable<T>;
+            var bounded = !ReferenceEquals(bv, null);
+            if (ReferenceEquals(v, null))
+            {
+                if (bounded)
+                    v = bv.Variable;
+                else
+                    throw new InvalidOperationException(
+                        $"{term} cannot be used as an argument to a predicate because it is not a constant or a variable");
+            }
+
+            // TODO: handle bounded variables here, which will require a new kind of MatchOperation that checks the bounds before reading/writing the variable
             IncrementReferenceCount(v);
             if (BoundVariables.Contains(v))
+            {
+                if (bounded)
+                    throw new InvalidOperationException(
+                        $"Bounded term {term} used in read mode; separate this into a separate goal.");
                 return MatchOperation<T>.Read((ValueCell<T>)variableValueCells[v]);
+            }
             if (!variableValueCells.ContainsKey(v))
             {
                 var vc = ValueCell<T>.MakeVariable(v);
@@ -100,7 +116,29 @@ namespace TED.Preprocessing
             }
 
             BoundVariables.Add(v);
-            return MatchOperation<T>.Write((ValueCell<T>)variableValueCells[v]);
+            if (!bounded)
+                return MatchOperation<T>.Write((ValueCell<T>)variableValueCells[v]);
+
+            // Need this to ensure that bounded variables aren't treated as singletons.
+            IncrementReferenceCount(v);
+            // It's a bounded write
+            var boundedBelow = !ReferenceEquals(bv.LowerBound, null);    
+            var boundedAbove= !ReferenceEquals(bv.UpperBound, null);
+            if (boundedBelow && bv.LowerBound is Var<T> lbv) IncrementReferenceCount(lbv);
+            if (boundedAbove && bv.UpperBound is Var<T> ubv) IncrementReferenceCount(ubv);
+
+            ValueCell<T>? BoundCell(UnboundedTerm<T>? bound) => bound switch
+            {
+                null => null,
+                Constant<T> con => ValueCell<T>.Constant(con.Value),
+                Var<T> variable => (ValueCell<T>)variableValueCells[variable],
+                _ => throw new ArgumentOutOfRangeException(nameof(bound), bound, null)
+            };
+            return MatchOperation<T>.WriteBounded((ValueCell<T>)variableValueCells[v], 
+                BoundCell(bv.LowerBound),
+                bv.LowerBoundInclusive,
+                BoundCell(bv.UpperBound),
+                bv.UpperBoundInclusive);
         }
 
         ///// <summary>
