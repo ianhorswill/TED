@@ -79,6 +79,7 @@ namespace TED {
                 var ind = columns[i].IndexMode switch {
                     IndexMode.Key => !columns[i].JointPartial ? IndexByKey(i) : IndexBy(i),
                     IndexMode.NonKey => IndexBy(i),
+                    // ReSharper disable once VirtualMemberCallInConstructor
                     IndexMode.Ordered => AddIndex(i, IndexMode.Ordered),
                     _ => null
                 };
@@ -98,7 +99,7 @@ namespace TED {
                 }
             }
 
-            this.operatorUpdateProc = updateProc;
+            operatorUpdateProc = updateProc;
             UpdateMode = updateProc == null?UpdateMode.BaseTable:UpdateMode.Operator;
             if (UpdateMode != UpdateMode.BaseTable)
                 MustRecompute = true;
@@ -127,6 +128,9 @@ namespace TED {
         /// </summary>
         public bool InitializationOnly;
 
+        /// <summary>
+        /// This table containing this predicate's extension.
+        /// </summary>
         public abstract Table TableUntyped { get; }
 
         /// <summary>
@@ -207,7 +211,7 @@ namespace TED {
         }
 
         /// <summary>
-        /// A TablePredicate is "intensional" if it's defined by rules.  Otherwise it's "extensional"
+        /// A TablePredicate is "intensional" if it's defined by rules.  Otherwise, it's "extensional"
         /// </summary>
         public bool IsIntensional => UpdateMode != UpdateMode.BaseTable;
 
@@ -304,7 +308,7 @@ namespace TED {
         public abstract TableGoal GetGoal(Term[] args);
 
         /// <summary>
-        /// A call to this predicate using it's "default" arguments
+        /// A call to this predicate using its "default" arguments
         /// </summary>
         public TableGoal DefaultGoal => GetGoal(DefaultVariables.Cast<Term>().ToArray());
         
@@ -432,23 +436,21 @@ namespace TED {
         /// </summary>
         /// <param name="columnIndices">Column to find the index for</param>
         /// <param name="key">Whether to look for a key or non-key</param>
-        /// <returns>The index or null if there is not index of that type for that column</returns>
+        /// <returns>The index or null if there is no index of that type for that column</returns>
         public TableIndex? IndexFor(int[] columnIndices, bool key) {
             Array.Sort(columnIndices);
             return TableUntyped.Indices.FirstOrDefault(i =>
                 columnIndices.SequenceEqual(i.ColumnNumbers) && key == i.IsKey);
         }
 
-        public TableIndex? IndexFor(int columnIndex, bool key) => IndexFor(new[] { columnIndex }, key);
-
         /// <summary>
         /// Return the index of the specified type for the specified column
         /// </summary>
         /// <param name="column">Column to find the index for</param>
         /// <param name="key">Whether to look for a key or non-key</param>
-        /// <returns>The index or null if there is not index of that type for that column</returns>
+        /// <returns>The index or null if there is no index of that type for that column</returns>
         public TableIndex? IndexFor(IVariable column, bool key) 
-            => IndexFor(ColumnPositionOfDefaultVariable(column), key);
+            => IndexFor(new[] { ColumnPositionOfDefaultVariable(column) }, key);
         #endregion
         
         #region Profiling
@@ -462,7 +464,7 @@ namespace TED {
         /// </summary>
         public IEnumerable<(Rule, float)> RuleExecutionTimes => Rules == null? Array.Empty<(Rule, float)>():Rules.Select(r => (r, r.AverageExecutionTime));
 
-        internal readonly Stopwatch UpdateTime = new Stopwatch();
+        internal readonly Stopwatch UpdateTime = new();
         /// <summary>
         /// Total number of milliseconds spent updating this table predicate since the start of the program.
         /// </summary>
@@ -581,7 +583,7 @@ namespace TED {
                 : Rules.SelectMany(r => r.Dependencies).Distinct();
 
         /// <summary>
-        /// The tables that are used to update base tables, through .Accumulates(), .Add, or .Set()
+        /// The tables that are used to update base tables, through the Accumulates(), Add, or Set() methods
         /// </summary>
         public IEnumerable<TablePredicate> ImperativeDependencies
             => Inputs.Concat(ColumnUpdateTables).Concat(RowDeletionTables);
@@ -590,7 +592,7 @@ namespace TED {
         /// Tables that use this table as input
         /// This is computed by Program.FindDependents().
         /// </summary>
-        public readonly List<TablePredicate> Dependents = new List<TablePredicate>();
+        public readonly List<TablePredicate> Dependents = new();
         #endregion
 
         #region Stringification
@@ -772,11 +774,11 @@ namespace TED {
         public abstract Func<uint, TColumn> ColumnValueFromRowNumber<TColumn>(Var<TColumn> column);
         
         internal ColumnAccessor<TRow, TColumn, TKey> Accessor<TRow, TColumn, TKey>(Table<TRow> table, Var<TKey> key, Var<TColumn> column) {
-            var keyIndex = IndexFor(ColumnPositionOfDefaultVariable(key), true);
+            var keyIndex = IndexFor(new[] { ColumnPositionOfDefaultVariable(key) }, true);
             if (keyIndex == null)
                 throw new InvalidOperationException($"Table {table.Name} has no key index for column {key.Name}");
             var columnNumber = ColumnPositionOfDefaultVariable(column);
-            var columnIndex = IndexFor(columnNumber, false);
+            var columnIndex = IndexFor(new[] { columnNumber }, false);
             return new ColumnAccessor<TRow, TColumn, TKey>(table,
                 (KeyIndex<TRow,TKey>)keyIndex,
                 (Projection<TRow, TColumn>)Projection(columnNumber),
@@ -789,7 +791,7 @@ namespace TED {
             if (keyIndex == null)
                 throw new InvalidOperationException($"Table {table.Name} has no key index for columns {key1.Name} and {key2.Name}");
             var columnNumber = ColumnPositionOfDefaultVariable(column);
-            var columnIndex = IndexFor(columnNumber, false);
+            var columnIndex = IndexFor(new[] { columnNumber }, false);
             return new ColumnAccessor<TRow, TColumn, (TKey1, TKey2)>(table,
                 (KeyIndex<TRow,(TKey1,TKey2)>)keyIndex,
                 (Projection<TRow, TColumn>)Projection(columnNumber),
@@ -902,13 +904,13 @@ namespace TED {
         /// Property list for meta-data.
         /// For Boolean data, Feature[] is preferred.
         /// </summary>
-        public Dictionary<string, object> Property = new Dictionary<string, object>();
+        public Dictionary<string, object> Property = new();
 
         /// <summary>
         /// Boolean meta-data about the table.
         /// For non-Boolean data, use Property[]
         /// </summary>
-        public HashSet<string> Feature = new HashSet<string>();
+        public HashSet<string> Feature = new();
 
         /// <summary>
         /// Name of the metadata property indicating that this table predicate is an internal table
@@ -1041,14 +1043,14 @@ namespace TED {
         /// <summary>
         /// Make a Goal from this predicate with the specified argument value.
         /// </summary>
-        public virtual TableGoal<T1> this[Term<T1> arg1] => new TableGoal<T1>(this, arg1);
+        public virtual TableGoal<T1> this[Term<T1> arg1] => new(this, arg1);
 
         /// <summary>
         /// Declare that duplicate rows should be discarded.
         /// </summary>
         public TablePredicate<T1> UniqueRows()
         {
-            this.Table.Unique = true;
+            Table.Unique = true;
             return this;
         }
 
@@ -1057,7 +1059,7 @@ namespace TED {
         /// </summary>
         public TablePredicate<T1> TrackProvenance()
         {
-            this.Table.TrackProvenance = true;
+            Table.TrackProvenance = true;
             return this;
         }
 
@@ -1116,7 +1118,7 @@ namespace TED {
         /// <param name="arg1">Default argument to the predicate</param>
         /// <returns>The TablePredicate</returns>
         public static TablePredicate<T1> FromCsv(string name, string path, IColumnSpec<T1> arg1) {
-            (var header, var data) = ReadCsv(path);
+            var (header, data) = ReadCsv(path);
             VerifyCsvColumnNames(name, header, arg1);
             var p = new TablePredicate<T1>(name, arg1);
             foreach (var row in data)
@@ -1134,15 +1136,18 @@ namespace TED {
 
         /// <inheritdoc />
         public override void LoadCsv(string name, string path) {
-            (var header, var data) = ReadCsv(Path.Combine(new []{path, name}) + ".csv");
+            var (header, data) = ReadCsv(Path.Combine(new []{path, name}) + ".csv");
             VerifyCsvColumnNames(name, header, (IColumnSpec<T1>)DefaultVariables[0]);
             Clear();
             foreach (var row in data) AddRow(ConvertCell<T1>(row[0]));
         }
 
         // ReSharper disable once InconsistentNaming
-        internal readonly Table<T1> _table = new Table<T1>();
+        internal readonly Table<T1> _table = new();
 
+        /// <summary>
+        /// The table contain the predicate's extension.
+        /// </summary>
         public Table<T1> Table  {
             get {
                 EnsureUpToDate();
@@ -1150,6 +1155,7 @@ namespace TED {
             }
         }
 
+        /// <inheritdoc />
         public override Table TableUntyped => _table;
 
         /// <summary>
@@ -1224,7 +1230,7 @@ namespace TED {
         private List<TablePredicate<T1>>? inputs;
 
         /// <inheritdoc />
-        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?(IEnumerable<TablePredicate>)inputs:Array.Empty<TablePredicate>();
+        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?inputs:Array.Empty<TablePredicate>();
 
         /// <summary>
         /// Declare that on each simulation tick, the contents of the specified tables should be appended to this table.
@@ -1336,22 +1342,22 @@ namespace TED {
     /// <typeparam name="T2">Type of the predicate's 2nd argument</typeparam>
     public class TablePredicate<T1, T2> : TablePredicate, IPredicate<T1, T2>, IEnumerable<(T1,T2)>
     {
-        string IPredicate<T1,T2>.Name => this.Name;
+        string IPredicate<T1,T2>.Name => Name;
 
-        Interpreter.Goal IPredicate<T1, T2>.this[Term<T1> arg1, Term<T2> arg2] =>
+        Goal IPredicate<T1, T2>.this[Term<T1> arg1, Term<T2> arg2] =>
             this[arg1, arg2];
 
         /// <summary>
         /// Make a Goal from this predicate with the specified argument value.
         /// </summary>
-        public virtual TableGoal<T1, T2> this[Term<T1> arg1, Term<T2> arg2] => new TableGoal<T1, T2>(this, arg1, arg2);
+        public virtual TableGoal<T1, T2> this[Term<T1> arg1, Term<T2> arg2] => new(this, arg1, arg2);
 
         /// <summary>
         /// Declare that duplicate rows should be discarded.
         /// </summary>
         public TablePredicate<T1,T2> UniqueRows()
         {
-            this.Table.Unique = true;
+            Table.Unique = true;
             return this;
         }
 
@@ -1360,7 +1366,7 @@ namespace TED {
         /// </summary>
         public TablePredicate<T1,T2> TrackProvenance()
         {
-            this.Table.TrackProvenance = true;
+            Table.TrackProvenance = true;
             return this;
         }
 
@@ -1404,8 +1410,11 @@ namespace TED {
             base(name, updateProc, arg1, arg2) { }
 
         // ReSharper disable once InconsistentNaming
-        internal readonly Table<(T1,T2)> _table = new Table<(T1, T2)>();
+        internal readonly Table<(T1,T2)> _table = new();
 
+        /// <summary>
+        /// The table containing the predicate's extension.
+        /// </summary>
         public Table<(T1, T2)> Table  {
             get {
                 EnsureUpToDate();
@@ -1413,6 +1422,7 @@ namespace TED {
             }
         }
 
+        /// <inheritdoc />
         public override Table TableUntyped => _table;
 
         /// <summary>
@@ -1476,9 +1486,10 @@ namespace TED {
             buffer[0] = r.Item1;
             buffer[1] = r.Item2;
         }
-        
+
+        /// <inheritdoc />
         public override void LoadCsv(string name, string path) {
-            (var header, var data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
+            var (header, data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
             VerifyCsvColumnNames(name, header, (IColumnSpec<T1>)DefaultVariables[0], (IColumnSpec<T2>)DefaultVariables[1]);
             Clear();
             foreach (var row in data) AddRow(ConvertCell<T1>(row[0]), ConvertCell<T2>(row[1]));
@@ -1538,7 +1549,7 @@ namespace TED {
         private List<TablePredicate<T1, T2>>? inputs;
 
         /// <inheritdoc />
-        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?(IEnumerable<TablePredicate>)inputs:Array.Empty<TablePredicate>();
+        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?inputs:Array.Empty<TablePredicate>();
 
         /// <summary>
         /// Declare that on each simulation tick, the contents of the specified tables should be appended to this table.
@@ -1606,9 +1617,9 @@ namespace TED {
         /// <typeparam name="T">Type of the indexed column</typeparam>
         /// <param name="column">Default variable representing the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2), T> KeyIndex<T>(Var<T> column) {
-            var i = IndexFor(ColumnPositionOfDefaultVariable(column), true);
+            var i = IndexFor(new[] { ColumnPositionOfDefaultVariable(column) }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for {column}")
                        : (KeyIndex<(T1, T2), T>)i;
         }
@@ -1619,9 +1630,9 @@ namespace TED {
         /// <typeparam name="T">Type of the indexed column</typeparam>
         /// <param name="column">Position of the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2), T> KeyIndex<T>(int column) {
-            var i = IndexFor(column, true);
+            var i = IndexFor(new[] { column }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for column {column}")
                        : (KeyIndex<(T1, T2), T>)i;
         }
@@ -1733,7 +1744,7 @@ namespace TED {
     /// <typeparam name="T2">Type of the predicate's 2nd argument</typeparam>
     /// <typeparam name="T3">Type of the predicate's 3rd argument</typeparam>
     public class TablePredicate<T1, T2, T3> : TablePredicate, IPredicate<T1,T2,T3>, IEnumerable<(T1,T2,T3)> { 
-        string IPredicate<T1,T2,T3>.Name => this.Name;
+        string IPredicate<T1,T2,T3>.Name => Name;
 
         Goal IPredicate<T1,T2,T3>.this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3] =>
             this[arg1, arg2, arg3];
@@ -1741,14 +1752,14 @@ namespace TED {
         /// <summary>
         /// Make a Goal from this predicate with the specified argument value.
         /// </summary>
-        public virtual TableGoal<T1, T2, T3> this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3] => new TableGoal<T1, T2, T3>(this, arg1, arg2,arg3);
+        public virtual TableGoal<T1, T2, T3> this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3] => new(this, arg1, arg2,arg3);
 
         /// <summary>
         /// Declare that duplicate rows should be discarded.
         /// </summary>
         public TablePredicate<T1, T2, T3> UniqueRows()
         {
-            this.Table.Unique = true;
+            Table.Unique = true;
             return this;
         }
 
@@ -1757,7 +1768,7 @@ namespace TED {
         /// </summary>
         public TablePredicate<T1, T2, T3> TrackProvenance()
         {
-            this.Table.TrackProvenance = true;
+            Table.TrackProvenance = true;
             return this;
         }
 
@@ -1828,9 +1839,9 @@ namespace TED {
         /// <typeparam name="T">Type of the indexed column</typeparam>
         /// <param name="column">Default variable representing the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3), T> KeyIndex<T>(Var<T> column) {
-            var i = IndexFor(ColumnPositionOfDefaultVariable(column), true);
+            var i = IndexFor(new[] { ColumnPositionOfDefaultVariable(column) }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for {column}")
                        : (KeyIndex<(T1, T2, T3), T>)i;
         }
@@ -1841,9 +1852,9 @@ namespace TED {
         /// <typeparam name="T">Type of the indexed column</typeparam>
         /// <param name="column">Position of column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3), T> KeyIndex<T>(int column) {
-            var i = IndexFor(column, true);
+            var i = IndexFor(new[] { column }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for column {column}")
                        : (KeyIndex<(T1, T2, T3), T>)i;
         }
@@ -1909,8 +1920,11 @@ namespace TED {
             : base(name, updateProc, arg1, arg2, arg3) { }
         
         // ReSharper disable once InconsistentNaming
-        internal readonly Table<(T1,T2, T3)> _table = new Table<(T1, T2, T3)>();
+        internal readonly Table<(T1,T2, T3)> _table = new();
 
+        /// <summary>
+        /// The table containing the predicate's extension.
+        /// </summary>
         public Table<(T1, T2, T3)> Table  {
             get {
                 EnsureUpToDate();
@@ -1918,6 +1932,7 @@ namespace TED {
             }
         }
 
+        /// <inheritdoc />
         public override Table TableUntyped => _table;
         
         /// <summary>
@@ -1985,9 +2000,10 @@ namespace TED {
             buffer[1] = r.Item2;
             buffer[2] = r.Item3;
         }
-        
+
+        /// <inheritdoc />
         public override void LoadCsv(string name, string path) {
-            (var header, var data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
+            var (header, data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
             VerifyCsvColumnNames(name, header, (IColumnSpec<T1>)DefaultVariables[0], 
                                  (IColumnSpec<T2>)DefaultVariables[1], (IColumnSpec<T3>)DefaultVariables[2]);
             Clear();
@@ -2050,7 +2066,7 @@ namespace TED {
         private List<TablePredicate<T1, T2, T3>>? inputs;
 
         /// <inheritdoc />
-        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?(IEnumerable<TablePredicate>)inputs:Array.Empty<TablePredicate>();
+        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?inputs:Array.Empty<TablePredicate>();
 
         /// <summary>
         /// Declare that on each simulation tick, the contents of the specified tables should be appended to this table.
@@ -2214,7 +2230,7 @@ namespace TED {
     /// <typeparam name="T3">Type of the predicate's 3rd argument</typeparam>
     /// <typeparam name="T4">Type of the predicate's 4th argument</typeparam>
     public class TablePredicate<T1, T2, T3, T4> : TablePredicate, IPredicate<T1,T2,T3,T4>, IEnumerable<(T1,T2,T3,T4)> {
-        string IPredicate<T1,T2,T3,T4>.Name => this.Name;
+        string IPredicate<T1,T2,T3,T4>.Name => Name;
 
         Goal IPredicate<T1,T2,T3,T4>.this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4] =>
             this[arg1, arg2, arg3, arg4];
@@ -2223,14 +2239,14 @@ namespace TED {
         /// Make a Goal from this predicate with the specified argument value.
         /// </summary>
         public virtual TableGoal<T1, T2, T3, T4> this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4] 
-            => new TableGoal<T1, T2, T3, T4>(this, arg1, arg2,arg3, arg4);
+            => new(this, arg1, arg2,arg3, arg4);
 
         /// <summary>
         /// Declare that duplicate rows should be discarded.
         /// </summary>
         public TablePredicate<T1, T2, T3, T4> UniqueRows()
         {
-            this.Table.Unique = true;
+            Table.Unique = true;
             return this;
         }
 
@@ -2239,7 +2255,7 @@ namespace TED {
         /// </summary>
         public TablePredicate<T1, T2, T3, T4> TrackProvenance()
         {
-            this.Table.TrackProvenance = true;
+            Table.TrackProvenance = true;
             return this;
         }
 
@@ -2317,9 +2333,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Default variable representing the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4), TKey> KeyIndex<TKey>(Var<TKey> column) {
-            var i = IndexFor(ColumnPositionOfDefaultVariable(column), true);
+            var i = IndexFor(new[] { ColumnPositionOfDefaultVariable(column) }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for {column}")
                        : (KeyIndex<(T1, T2, T3, T4), TKey>)i;
         }
@@ -2330,9 +2346,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Position the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4), TKey> KeyIndex<TKey>(int column) {
-            var i = IndexFor(column, true);
+            var i = IndexFor(new[] { column }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for column {column}")
                        : (KeyIndex<(T1, T2, T3, T4), TKey>)i;
         }
@@ -2399,8 +2415,11 @@ namespace TED {
             : base(name, updateProc, arg1, arg2, arg3, arg4) { }
         
         // ReSharper disable once InconsistentNaming
-        internal readonly Table<(T1,T2, T3, T4)> _table = new Table<(T1, T2, T3, T4)>();
+        internal readonly Table<(T1,T2, T3, T4)> _table = new();
 
+        /// <summary>
+        /// The table containing the predicate's extension.
+        /// </summary>
         public Table<(T1, T2, T3, T4)> Table  {
             get {
                 EnsureUpToDate();
@@ -2408,6 +2427,7 @@ namespace TED {
             }
         }
 
+        /// <inheritdoc />
         public override Table TableUntyped => _table;
 
         /// <summary>
@@ -2479,9 +2499,10 @@ namespace TED {
             buffer[2] = r.Item3;
             buffer[3] = r.Item4;
         }
-        
+
+        /// <inheritdoc />
         public override void LoadCsv(string name, string path) {
-            (var header, var data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
+            var (header, data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
             VerifyCsvColumnNames(name, header, (IColumnSpec<T1>)DefaultVariables[0], (IColumnSpec<T2>)DefaultVariables[1], 
                                  (IColumnSpec<T3>)DefaultVariables[2], (IColumnSpec<T4>)DefaultVariables[3]);
             Clear();
@@ -2548,7 +2569,7 @@ namespace TED {
         private List<TablePredicate<T1, T2, T3, T4>>? inputs;
 
         /// <inheritdoc />
-        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?(IEnumerable<TablePredicate>)inputs:Array.Empty<TablePredicate>();
+        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?inputs:Array.Empty<TablePredicate>();
 
         /// <summary>
         /// Declare that on each simulation tick, the contents of the specified tables should be appended to this table.
@@ -2725,7 +2746,7 @@ namespace TED {
     /// <typeparam name="T4">Type of the predicate's 4th argument</typeparam>
     /// <typeparam name="T5">Type of the predicate's 5th argument</typeparam>
     public class TablePredicate<T1, T2, T3, T4, T5> : TablePredicate, IPredicate<T1,T2,T3,T4,T5>, IEnumerable<(T1,T2,T3,T4,T5)> {
-        string IPredicate<T1,T2,T3,T4,T5>.Name => this.Name;
+        string IPredicate<T1,T2,T3,T4,T5>.Name => Name;
 
         Goal IPredicate<T1,T2,T3,T4,T5>.this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4, Term<T5> arg5] =>
             this[arg1, arg2, arg3, arg4, arg5];
@@ -2734,14 +2755,14 @@ namespace TED {
         /// Make a Goal from this predicate with the specified argument value.
         /// </summary>
         public virtual TableGoal<T1, T2, T3, T4, T5> this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4, Term<T5> arg5] 
-            => new TableGoal<T1, T2, T3, T4, T5>(this, arg1, arg2,arg3, arg4, arg5);
+            => new(this, arg1, arg2,arg3, arg4, arg5);
 
         /// <summary>
         /// Declare that duplicate rows should be discarded.
         /// </summary>
         public TablePredicate<T1, T2, T3, T4, T5> UniqueRows()
         {
-            this.Table.Unique = true;
+            Table.Unique = true;
             return this;
         }
 
@@ -2750,7 +2771,7 @@ namespace TED {
         /// </summary>
         public TablePredicate<T1, T2, T3, T4, T5> TrackProvenance()
         {
-            this.Table.TrackProvenance = true;
+            Table.TrackProvenance = true;
             return this;
         }
 
@@ -2837,9 +2858,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Default variable representing the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4, T5), TKey> KeyIndex<TKey>(Var<TKey> column) {
-            var i = IndexFor(ColumnPositionOfDefaultVariable(column), true);
+            var i = IndexFor(new[] { ColumnPositionOfDefaultVariable(column) }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for {column}")
                        : (KeyIndex<(T1, T2, T3, T4, T5), TKey>)i;
         }
@@ -2850,9 +2871,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Position of the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4, T5), TKey> KeyIndex<TKey>(int column) {
-            var i = IndexFor(column, true);
+            var i = IndexFor(new[] { column }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for column {column}")
                        : (KeyIndex<(T1, T2, T3, T4, T5), TKey>)i;
         }
@@ -2921,8 +2942,11 @@ namespace TED {
             : base(name, updateProc, arg1, arg2, arg3, arg4, arg5) { }
 
         // ReSharper disable once InconsistentNaming
-        internal readonly Table<(T1,T2, T3, T4, T5)> _table = new Table<(T1, T2, T3, T4, T5)>();
+        internal readonly Table<(T1,T2, T3, T4, T5)> _table = new();
 
+        /// <summary>
+        /// The table containing the predicate's extension
+        /// </summary>
         public Table<(T1, T2, T3, T4, T5)> Table  {
             get {
                 EnsureUpToDate();
@@ -2930,6 +2954,7 @@ namespace TED {
             }
         }
 
+        /// <inheritdoc />
         public override Table TableUntyped => _table;
         
         /// <summary>
@@ -3004,9 +3029,10 @@ namespace TED {
             buffer[3] = r.Item4;
             buffer[4] = r.Item5;
         }
-        
+
+        /// <inheritdoc />
         public override void LoadCsv(string name, string path) {
-            (var header, var data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
+            var (header, data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
             VerifyCsvColumnNames(name, header, (IColumnSpec<T1>)DefaultVariables[0], (IColumnSpec<T2>)DefaultVariables[1],
                                  (IColumnSpec<T3>)DefaultVariables[2], (IColumnSpec<T4>)DefaultVariables[3], (IColumnSpec<T5>)DefaultVariables[4]);
             Clear();
@@ -3075,7 +3101,7 @@ namespace TED {
         private List<TablePredicate<T1, T2, T3, T4, T5>>? inputs;
 
         /// <inheritdoc />
-        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?(IEnumerable<TablePredicate>)inputs:Array.Empty<TablePredicate>();
+        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?inputs:Array.Empty<TablePredicate>();
 
         /// <summary>
         /// Declare that on each simulation tick, the contents of the specified tables should be appended to this table.
@@ -3265,7 +3291,7 @@ namespace TED {
     /// <typeparam name="T5">Type of the predicate's 5th argument</typeparam>
     /// <typeparam name="T6">Type of the predicate's 6th argument</typeparam>
     public class TablePredicate<T1, T2, T3, T4, T5, T6> : TablePredicate, IPredicate<T1,T2,T3,T4,T5,T6>, IEnumerable<(T1,T2,T3,T4,T5,T6)> {
-        string IPredicate<T1,T2,T3,T4,T5,T6>.Name => this.Name;
+        string IPredicate<T1,T2,T3,T4,T5,T6>.Name => Name;
 
         Goal IPredicate<T1,T2,T3,T4,T5,T6>.this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4, Term<T5> arg5, Term<T6> arg6] =>
             this[arg1, arg2, arg3, arg4, arg5, arg6];
@@ -3274,14 +3300,14 @@ namespace TED {
         /// Make a Goal from this predicate with the specified argument value.
         /// </summary>
         public virtual TableGoal<T1, T2, T3, T4, T5, T6> this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4, Term<T5> arg5, Term<T6> arg6] 
-            => new TableGoal<T1, T2, T3, T4, T5, T6>(this, arg1, arg2,arg3, arg4, arg5, arg6);
+            => new(this, arg1, arg2,arg3, arg4, arg5, arg6);
 
         /// <summary>
         /// Declare that duplicate rows should be discarded.
         /// </summary>
         public TablePredicate<T1, T2, T3, T4, T5, T6> UniqueRows()
         {
-            this.Table.Unique = true;
+            Table.Unique = true;
             return this;
         }
 
@@ -3290,7 +3316,7 @@ namespace TED {
         /// </summary>
         public TablePredicate<T1, T2, T3, T4, T5, T6> TrackProvenance()
         {
-            this.Table.TrackProvenance = true;
+            Table.TrackProvenance = true;
             return this;
         }
 
@@ -3389,9 +3415,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Default variable representing the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4, T5, T6), TKey> KeyIndex<TKey>(Var<TKey> column) {
-            var i = IndexFor(ColumnPositionOfDefaultVariable(column), true);
+            var i = IndexFor(new[] { ColumnPositionOfDefaultVariable(column) }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for {column}")
                        : (KeyIndex<(T1, T2, T3, T4, T5, T6), TKey>)i;
         }
@@ -3402,9 +3428,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Position of the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4, T5, T6), TKey> KeyIndex<TKey>(int column) {
-            var i = IndexFor(column, true);
+            var i = IndexFor(new[] { column }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for column {column}")
                        : (KeyIndex<(T1, T2, T3, T4, T5, T6), TKey>)i;
         }
@@ -3476,8 +3502,11 @@ namespace TED {
             : base(name, updateProc, arg1, arg2, arg3, arg4, arg5, arg6) { }
 
         // ReSharper disable once InconsistentNaming
-        internal readonly Table<(T1,T2, T3, T4, T5, T6)> _table = new Table<(T1, T2, T3, T4, T5, T6)>();
+        internal readonly Table<(T1,T2, T3, T4, T5, T6)> _table = new();
 
+        /// <summary>
+        /// The table containing the predicate's extension.
+        /// </summary>
         public Table<(T1, T2, T3, T4, T5, T6)> Table {
             get {
                 EnsureUpToDate();
@@ -3485,6 +3514,7 @@ namespace TED {
             }
         }
 
+        /// <inheritdoc />
         public override Table TableUntyped => _table;
 
         /// <summary>
@@ -3563,8 +3593,9 @@ namespace TED {
             buffer[5] = r.Item6;
         }
         
+        /// <inheritdoc />
         public override void LoadCsv(string name, string path) {
-            (var header, var data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
+            var (header, data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
             VerifyCsvColumnNames(name, header, (IColumnSpec<T1>)DefaultVariables[0], (IColumnSpec<T2>)DefaultVariables[1], (IColumnSpec<T3>)DefaultVariables[2], 
                                  (IColumnSpec<T4>)DefaultVariables[3], (IColumnSpec<T5>)DefaultVariables[4], (IColumnSpec<T6>)DefaultVariables[5]);
             Clear();
@@ -3635,7 +3666,7 @@ namespace TED {
         private List<TablePredicate<T1, T2, T3, T4, T5, T6>>? inputs;
 
         /// <inheritdoc />
-        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?(IEnumerable<TablePredicate>)inputs:Array.Empty<TablePredicate>();
+        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?inputs:Array.Empty<TablePredicate>();
 
         /// <summary>
         /// Declare that on each simulation tick, the contents of the specified tables should be appended to this table.
@@ -3837,7 +3868,7 @@ namespace TED {
     /// <typeparam name="T6">Type of the predicate's 6th argument</typeparam>
     /// <typeparam name="T7">Type of the predicate's 7th argument</typeparam>
     public class TablePredicate<T1, T2, T3, T4, T5, T6, T7> : TablePredicate, IPredicate<T1,T2,T3,T4,T5,T6,T7>, IEnumerable<(T1, T2, T3, T4, T5, T6, T7)> {
-        string IPredicate<T1,T2,T3,T4,T5,T6,T7>.Name => this.Name;
+        string IPredicate<T1,T2,T3,T4,T5,T6,T7>.Name => Name;
 
         Goal IPredicate<T1,T2,T3,T4,T5,T6,T7>.this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4, Term<T5> arg5, Term<T6> arg6, Term<T7> arg7] =>
             this[arg1, arg2, arg3, arg4, arg5, arg6, arg7];
@@ -3846,14 +3877,14 @@ namespace TED {
         /// Make a Goal from this predicate with the specified argument value.
         /// </summary>
         public virtual TableGoal<T1, T2, T3, T4, T5, T6, T7> this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4, Term<T5> arg5, Term<T6> arg6, Term<T7> arg7]
-            => new TableGoal<T1, T2, T3, T4, T5, T6, T7>(this, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            => new(this, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
 
         /// <summary>
         /// Declare that duplicate rows should be discarded.
         /// </summary>
         public TablePredicate<T1, T2, T3, T4, T5, T6, T7> UniqueRows()
         {
-            this.Table.Unique = true;
+            Table.Unique = true;
             return this;
         }
 
@@ -3862,7 +3893,7 @@ namespace TED {
         /// </summary>
         public TablePredicate<T1, T2, T3, T4, T5, T6, T7> TrackProvenance()
         {
-            this.Table.TrackProvenance = true;
+            Table.TrackProvenance = true;
             return this;
         }
 
@@ -3974,9 +4005,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Default variable representing the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4, T5, T6, T7), TKey> KeyIndex<TKey>(Var<TKey> column) {
-            var i = IndexFor(ColumnPositionOfDefaultVariable(column), true);
+            var i = IndexFor(new[] { ColumnPositionOfDefaultVariable(column) }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for {column}")
                        : (KeyIndex<(T1, T2, T3, T4, T5, T6, T7), TKey>)i;
         }
@@ -3987,9 +4018,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Position of the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4, T5, T6, T7), TKey> KeyIndex<TKey>(int column) {
-            var i = IndexFor(column, true);
+            var i = IndexFor(new[] { column }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for column {column}")
                        : (KeyIndex<(T1, T2, T3, T4, T5, T6, T7), TKey>)i;
         }
@@ -4063,8 +4094,11 @@ namespace TED {
             : base(name, updateProc, arg1, arg2, arg3, arg4, arg5, arg6, arg7) { }
 
         // ReSharper disable once InconsistentNaming
-        internal readonly Table<(T1, T2, T3, T4, T5, T6, T7)> _table = new Table<(T1, T2, T3, T4, T5, T6, T7)>();
+        internal readonly Table<(T1, T2, T3, T4, T5, T6, T7)> _table = new();
 
+        /// <summary>
+        /// The table containing the predicate's extension
+        /// </summary>
         public Table<(T1, T2, T3, T4, T5, T6, T7)> Table {
             get {
                 EnsureUpToDate();
@@ -4072,6 +4106,7 @@ namespace TED {
             }
         }
 
+        /// <inheritdoc />
         public override Table TableUntyped => _table;
 
         /// <summary>
@@ -4153,8 +4188,9 @@ namespace TED {
             buffer[6] = r.Item7;
         }
         
+        /// <inheritdoc />
         public override void LoadCsv(string name, string path) {
-            (var header, var data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
+            var (header, data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
             VerifyCsvColumnNames(name, header, (IColumnSpec<T1>)DefaultVariables[0], (IColumnSpec<T2>)DefaultVariables[1], (IColumnSpec<T3>)DefaultVariables[2],
                                  (IColumnSpec<T4>)DefaultVariables[3], (IColumnSpec<T5>)DefaultVariables[4], (IColumnSpec<T6>)DefaultVariables[5], (IColumnSpec<T7>)DefaultVariables[6]);
             Clear();
@@ -4227,7 +4263,7 @@ namespace TED {
         private List<TablePredicate<T1, T2, T3, T4, T5, T6, T7>>? inputs;
 
         /// <inheritdoc />
-        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?(IEnumerable<TablePredicate>)inputs:Array.Empty<TablePredicate>();
+        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?inputs:Array.Empty<TablePredicate>();
 
 
         /// <summary>
@@ -4443,7 +4479,7 @@ namespace TED {
     /// <typeparam name="T7">Type of the predicate's 7th argument</typeparam>
     /// <typeparam name="T8">Type of the predicate's 8th argument</typeparam>
     public class TablePredicate<T1, T2, T3, T4, T5, T6, T7, T8> : TablePredicate, IPredicate<T1,T2,T3,T4,T5,T6,T7,T8>, IEnumerable<(T1, T2, T3, T4, T5, T6, T7, T8)> {
-        string IPredicate<T1,T2,T3,T4,T5,T6,T7,T8>.Name => this.Name;
+        string IPredicate<T1,T2,T3,T4,T5,T6,T7,T8>.Name => Name;
 
         Goal IPredicate<T1,T2,T3,T4,T5,T6,T7,T8>.this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4, Term<T5> arg5, Term<T6> arg6, Term<T7> arg7, Term<T8> arg8] =>
             this[arg1, arg2, arg3, arg4, arg5, arg6, arg7,arg8];
@@ -4452,14 +4488,14 @@ namespace TED {
         /// Make a Goal from this predicate with the specified argument value.
         /// </summary>
         public virtual TableGoal<T1, T2, T3, T4, T5, T6, T7, T8> this[Term<T1> arg1, Term<T2> arg2, Term<T3> arg3, Term<T4> arg4, Term<T5> arg5, Term<T6> arg6, Term<T7> arg7, Term<T8> arg8]
-            => new TableGoal<T1, T2, T3, T4, T5, T6, T7, T8>(this, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+            => new(this, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
 
         /// <summary>
         /// Declare that duplicate rows should be discarded.
         /// </summary>
         public TablePredicate<T1, T2, T3, T4, T5, T6, T7, T8> UniqueRows()
         {
-            this.Table.Unique = true;
+            Table.Unique = true;
             return this;
         }
 
@@ -4468,7 +4504,7 @@ namespace TED {
         /// </summary>
         public TablePredicate<T1, T2, T3, T4, T5, T6, T7, T8> TrackProvenance()
         {
-            this.Table.TrackProvenance = true;
+            Table.TrackProvenance = true;
             return this;
         }
 
@@ -4595,9 +4631,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Default variable representing the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4, T5, T6, T7, T8), TKey> KeyIndex<TKey>(Var<TKey> column) {
-            var i = IndexFor(ColumnPositionOfDefaultVariable(column), true);
+            var i = IndexFor(new[] { ColumnPositionOfDefaultVariable(column) }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for {column}")
                        : (KeyIndex<(T1, T2, T3, T4, T5, T6, T7, T8), TKey>)i;
         }
@@ -4608,9 +4644,9 @@ namespace TED {
         /// <typeparam name="TKey">Type of the indexed column</typeparam>
         /// <param name="column">Position of the column</param>
         /// <returns>The index</returns>
-        /// <exception cref="InvalidOperationException">If there is no index or it's not a key index</exception>
+        /// <exception cref="InvalidOperationException">If there is no index, or it's not a key index</exception>
         public KeyIndex<(T1, T2, T3, T4, T5, T6, T7, T8), TKey> KeyIndex<TKey>(int column) {
-            var i = IndexFor(column, true);
+            var i = IndexFor(new[] { column }, true);
             return i == null ? throw new InvalidOperationException($"No key index defined for column {column}")
                        : (KeyIndex<(T1, T2, T3, T4, T5, T6, T7, T8), TKey>)i;
         }
@@ -4690,8 +4726,11 @@ namespace TED {
 
 
         // ReSharper disable once InconsistentNaming
-        internal readonly Table<(T1, T2, T3, T4, T5, T6, T7, T8)> _table = new Table<(T1, T2, T3, T4, T5, T6, T7, T8)>();
+        internal readonly Table<(T1, T2, T3, T4, T5, T6, T7, T8)> _table = new();
 
+        /// <summary>
+        /// The table containing the predicate's extension
+        /// </summary>
         public Table<(T1, T2, T3, T4, T5, T6, T7, T8)> Table {
             get {
                 EnsureUpToDate();
@@ -4699,6 +4738,7 @@ namespace TED {
             }
         }
 
+        /// <inheritdoc />
         public override Table TableUntyped => _table;
 
         /// <summary>
@@ -4782,9 +4822,10 @@ namespace TED {
             buffer[6] = r.Item7;
             buffer[7] = r.Item8;
         }
-        
+
+        /// <inheritdoc />
         public override void LoadCsv(string name, string path) {
-            (var header, var data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
+            var (header, data) = ReadCsv(Path.Combine(new[] { path, name }) + ".csv");
             VerifyCsvColumnNames(name, header, (IColumnSpec<T1>)DefaultVariables[0], (IColumnSpec<T2>)DefaultVariables[1], (IColumnSpec<T3>)DefaultVariables[2], (IColumnSpec<T4>)DefaultVariables[3], 
                                  (IColumnSpec<T5>)DefaultVariables[4], (IColumnSpec<T6>)DefaultVariables[5], (IColumnSpec<T7>)DefaultVariables[6], (IColumnSpec<T8>)DefaultVariables[7]);
             Clear();
@@ -4859,7 +4900,7 @@ namespace TED {
         private List<TablePredicate<T1, T2, T3, T4, T5, T6, T7, T8>>? inputs;
 
         /// <inheritdoc />
-        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?(IEnumerable<TablePredicate>)inputs:Array.Empty<TablePredicate>();
+        public override IEnumerable<TablePredicate> Inputs => (inputs != null)?inputs:Array.Empty<TablePredicate>();
 
         /// <summary>
         /// Declare that on each simulation tick, the contents of the specified tables should be appended to this table.

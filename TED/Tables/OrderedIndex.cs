@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using TED.Interpreter;
 
 namespace TED.Tables
 {
@@ -8,6 +6,12 @@ namespace TED.Tables
     {
         protected OrderedIndex(TablePredicate p, int[] columnNumbers, Table.Projection<TRow, TKey> projection) : base(p, columnNumbers, projection)
         {
+        }
+
+        public override bool CanEnumerateOrdered(IPattern pattern)
+        {
+            var arg = pattern.Arguments[ColumnNumbers[0]];
+            return arg.Opcode == Opcode.WriteBounded;
         }
     }
 }

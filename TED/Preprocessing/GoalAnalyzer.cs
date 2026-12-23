@@ -94,7 +94,7 @@ namespace TED.Preprocessing
             if (ReferenceEquals(v, null))
             {
                 if (bounded)
-                    v = bv.Variable;
+                    v = bv!.Variable;
                 else
                     throw new InvalidOperationException(
                         $"{term} cannot be used as an argument to a predicate because it is not a constant or a variable");
@@ -122,8 +122,8 @@ namespace TED.Preprocessing
             // Need this to ensure that bounded variables aren't treated as singletons.
             IncrementReferenceCount(v);
             // It's a bounded write
-            var boundedBelow = !ReferenceEquals(bv.LowerBound, null);    
-            var boundedAbove= !ReferenceEquals(bv.UpperBound, null);
+            var boundedBelow = !ReferenceEquals(bv!.LowerBound, null);    
+            var boundedAbove= !ReferenceEquals(bv!.UpperBound, null);
             if (boundedBelow && bv.LowerBound is Var<T> lbv) IncrementReferenceCount(lbv);
             if (boundedAbove && bv.UpperBound is Var<T> ubv) IncrementReferenceCount(ubv);
 

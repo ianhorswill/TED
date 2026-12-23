@@ -8,7 +8,9 @@ namespace TED
     /// Any term that isn't a BoundedTerm
     /// </summary>
     /// <typeparam name="T"></typeparam>
+#pragma warning disable CS0660, CS0661
     public abstract class UnboundedTerm<T> : Term<T>
+#pragma warning restore CS0660, CS0661
     {
         /// <summary>
         /// Automatically convert C# constant of type T to Constant terms

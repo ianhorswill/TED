@@ -296,6 +296,7 @@ namespace TED.Tables
             for (var i = 0; i < rk; i++) SetKey(rightNode, i, Key(node, m + 1 + i));
             for (var i = 0; i <= rk; i++) SetChild(rightNode, i, Child(node, m + 1 + i));
             // The left node's now-surplus child slots (beyond m) are simply never read again — no need to clear them.
+            // ReSharper disable once IntVariableOverflowInUncheckedContext
             keyCount[rightNode] = (byte)rk;
             splitKey = Key(node, m);
             keyCount[node] = (byte)m;
@@ -659,7 +660,7 @@ namespace TED.Tables
             }
         }
 
-        private int LeftmostLeaf()
+        internal int LeftmostLeaf()
         {
             var n = root;
             while (!isLeaf[n]) n = Child(n, 0);

@@ -336,7 +336,7 @@ namespace Tests
             var n = (Var<int>)"n";
 
             var T = Predicate("T", s.Key, n.Indexed);
-            var index = (GeneralIndex<(string,int), int>)T.IndexFor(1, false)!;
+            var index = (GeneralIndex<(string,int), int>)T.IndexFor(new[] { 1 }, false)!;
 
             IEnumerable<uint> RowsWithValue(int v)
             {

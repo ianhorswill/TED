@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Linq;
 using TED.Preprocessing;
-using TED.Tables;
 
 namespace TED.Interpreter
 {
@@ -73,7 +72,7 @@ namespace TED.Interpreter
         /// Generate a Pattern for matching the goal's argument list.
         /// </summary>
         /// <param name="tc">GoalScanner to use for read/write analysis</param>
-        internal Pattern<T1> MakePattern(GoalAnalyzer tc) => new Pattern<T1>(tc.Emit(Arg1));
+        internal Pattern<T1> MakePattern(GoalAnalyzer tc) => new(tc.Emit(Arg1));
 
         /// <summary>
         /// Make a TableCall for this TableGoal
@@ -133,7 +132,7 @@ namespace TED.Interpreter
         /// Generate a Pattern for matching the goal's argument list.
         /// </summary>
         /// <param name="tc">GoalScanner to use for read/write analysis</param>
-        internal Pattern<T1, T2> MakePattern(GoalAnalyzer tc) => new Pattern<T1, T2>(tc.Emit(Arg1), tc.Emit(Arg2));
+        internal Pattern<T1, T2> MakePattern(GoalAnalyzer tc) => new(tc.Emit(Arg1), tc.Emit(Arg2));
 
         /// <summary>
         /// Make a TableCall for this TableGoal
@@ -205,7 +204,7 @@ namespace TED.Interpreter
         /// Generate a Pattern for matching the goal's argument list.
         /// </summary>
         /// <param name="tc">GoalScanner to use for read/write analysis</param>
-        internal Pattern<T1, T2, T3> MakePattern(GoalAnalyzer tc) => new Pattern<T1, T2, T3>(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3));
+        internal Pattern<T1, T2, T3> MakePattern(GoalAnalyzer tc) => new(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3));
 
         /// <summary>
         /// Make a TableCall for this TableGoal
@@ -283,7 +282,7 @@ namespace TED.Interpreter
         /// </summary>
         /// <param name="tc">GoalScanner to use for read/write analysis</param>
         internal Pattern<T1, T2, T3, T4> MakePattern(GoalAnalyzer tc)
-            => new Pattern<T1, T2, T3, T4>(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4));
+            => new(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4));
 
         /// <summary>
         /// Make a TableCall for this TableGoal
@@ -367,7 +366,7 @@ namespace TED.Interpreter
         /// </summary>
         /// <param name="tc">GoalScanner to use for read/write analysis</param>
         internal Pattern<T1, T2, T3, T4, T5> MakePattern(GoalAnalyzer tc)
-            => new Pattern<T1, T2, T3, T4, T5>(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4),
+            => new(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4),
                 tc.Emit(Arg5));
 
         /// <summary>
@@ -459,7 +458,7 @@ namespace TED.Interpreter
         /// </summary>
         /// <param name="tc">GoalScanner to use for read/write analysis</param>
         internal Pattern<T1, T2, T3, T4, T5, T6> MakePattern(GoalAnalyzer tc)
-            => new Pattern<T1, T2, T3, T4, T5, T6>(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4),
+            => new(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4),
                 tc.Emit(Arg5), tc.Emit(Arg6));
 
         /// <summary>
@@ -557,7 +556,7 @@ namespace TED.Interpreter
         /// </summary>
         /// <param name="tc">GoalScanner to use for read/write analysis</param>
         internal Pattern<T1, T2, T3, T4, T5, T6, T7> MakePattern(GoalAnalyzer tc)
-            => new Pattern<T1, T2, T3, T4, T5, T6, T7>(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4),
+            => new(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4),
                 tc.Emit(Arg5), tc.Emit(Arg6), tc.Emit(Arg7));
 
         /// <summary>
@@ -661,7 +660,7 @@ namespace TED.Interpreter
         /// </summary>
         /// <param name="tc">GoalScanner to use for read/write analysis</param>
         internal Pattern<T1, T2, T3, T4, T5, T6, T7, T8> MakePattern(GoalAnalyzer tc)
-            => new Pattern<T1, T2, T3, T4, T5, T6, T7, T8>(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4),
+            => new(tc.Emit(Arg1), tc.Emit(Arg2), tc.Emit(Arg3), tc.Emit(Arg4),
                 tc.Emit(Arg5), tc.Emit(Arg6), tc.Emit(Arg7), tc.Emit(Arg8));
 
         /// <summary>

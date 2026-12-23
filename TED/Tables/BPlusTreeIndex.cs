@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace TED.Tables
+﻿namespace TED.Tables
 {
     public sealed class BPlusTreeIndex<TRow, TKey> : OrderedIndex<TRow, TKey>
     {
@@ -15,7 +13,8 @@ namespace TED.Tables
             Tree = new BPlusTree<TKey>(KeyValue, System.Collections.Generic.Comparer<TKey>.Default);
         }
 
-        public BPlusTree<TKey>.Enumerator MakeEnumerator((int leaf, int index) start) => Tree.MakeEnumerator(start);
+        public BPlusTree<TKey>.Enumerator EnumerateFrom(TKey value) => Tree.MakeEnumerator(Tree.LowerBound(value, true));
+        public BPlusTree<TKey>.Enumerator EnumerateAll() => Tree.MakeEnumerator((Tree.LeftmostLeaf(), 0));
 
         /// <inheritdoc />
         public override bool IsKey => false;

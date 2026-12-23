@@ -134,7 +134,7 @@ namespace TED.Interpreter
 
         public readonly MatchBounds<T>? Bounds;
 
-        public MatchBounds BoundsUntyped => Bounds;
+        public MatchBounds BoundsUntyped => Bounds!;
 
         /// <summary>
         /// Are we comparing to a known value?

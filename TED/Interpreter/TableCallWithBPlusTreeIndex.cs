@@ -1,6 +1,4 @@
-﻿using System;
-using System.Reflection.Emit;
-using TED.Compiler;
+﻿using TED.Compiler;
 using TED.Tables;
 
 namespace TED.Interpreter
@@ -38,7 +36,7 @@ namespace TED.Interpreter
             var rowNumber = $"{enumerator}.Row";
 
             var indexName = Compiler.Compiler.VariableNameForIndex(Index);
-            compiler.Indented($"var {enumerator} = {indexName}.MakeEnumerator({indexName}.Tree.LowerBound({indexedValue}, true));");
+            compiler.Indented($"var {enumerator} = {indexName}.EnumerateFrom({indexedValue});");
             compiler.Indented($"if ({rowNumber} != Table.NoRow) {match.Invoke};");
             compiler.Indented(fail.Invoke+";");
             compiler.Label(restart);
@@ -53,7 +51,7 @@ namespace TED.Interpreter
 
     internal abstract class TableCallWithBPlusTreeIndex<TKey> : TableCallWithBPlusTreeIndex
     {
-        protected BPlusTree<TKey>.Enumerator enumerator;
+        protected BPlusTree<TKey>.Enumerator Enumerator;
 
         protected TableCallWithBPlusTreeIndex(TablePredicate p) : base(p)
         {
@@ -84,22 +82,22 @@ namespace TED.Interpreter
         {
             if (Primed)
             {
-                enumerator = index.MakeEnumerator(index.Tree.LowerBound(keyCell.Value, inclusive: true));
+                Enumerator = index.EnumerateFrom(keyCell.Value);
                 Primed = false;
             }
             else 
-                enumerator.Next();
+                Enumerator.Next();
 
-            while (enumerator.Row != Tables.Table.NoRow)
+            while (Enumerator.Row != Tables.Table.NoRow)
             {
-                if (!Comparer<TKey>.Default.Equals(keyCell.Value, enumerator.RowKeyValue))
+                if (!Comparer<TKey>.Default.Equals(keyCell.Value, Enumerator.RowKeyValue))
                     return false;
-                if (pattern.Match(in predicate._table.PositionReference(enumerator.Row)))
+                if (pattern.Match(in predicate._table.PositionReference(Enumerator.Row)))
                     return true;
-                enumerator.Next();
+                Enumerator.Next();
             }
 
-            return enumerator.Row != Tables.Table.NoRow;
+            return Enumerator.Row != Tables.Table.NoRow;
         }
     }
     internal class TableCallWithBPlusTreeIndex<TKey, T1, T2, T3> : TableCallWithBPlusTreeIndex<TKey>
@@ -126,22 +124,22 @@ namespace TED.Interpreter
         {
             if (Primed)
             {
-                enumerator = index.MakeEnumerator(index.Tree.LowerBound(keyCell.Value, inclusive: true));
+                Enumerator = index.EnumerateFrom(keyCell.Value);
                 Primed = false;
             }
             else
-                enumerator.Next();
+                Enumerator.Next();
 
-            while (enumerator.Row != Tables.Table.NoRow)
+            while (Enumerator.Row != Tables.Table.NoRow)
             {
-                if (!Comparer<TKey>.Default.Equals(keyCell.Value, enumerator.RowKeyValue))
+                if (!Comparer<TKey>.Default.Equals(keyCell.Value, Enumerator.RowKeyValue))
                     return false;
-                if (pattern.Match(in predicate._table.PositionReference(enumerator.Row)))
+                if (pattern.Match(in predicate._table.PositionReference(Enumerator.Row)))
                     return true;
-                enumerator.Next();
+                Enumerator.Next();
             }
 
-            return enumerator.Row != Tables.Table.NoRow;
+            return Enumerator.Row != Tables.Table.NoRow;
         }
     }
 
@@ -169,22 +167,22 @@ namespace TED.Interpreter
         {
             if (Primed)
             {
-                enumerator = index.MakeEnumerator(index.Tree.LowerBound(keyCell.Value, inclusive: true));
+                Enumerator = index.EnumerateFrom(keyCell.Value);
                 Primed = false;
             }
             else
-                enumerator.Next();
+                Enumerator.Next();
 
-            while (enumerator.Row != Tables.Table.NoRow)
+            while (Enumerator.Row != Tables.Table.NoRow)
             {
-                if (!Comparer<TKey>.Default.Equals(keyCell.Value, enumerator.RowKeyValue))
+                if (!Comparer<TKey>.Default.Equals(keyCell.Value, Enumerator.RowKeyValue))
                     return false;
-                if (pattern.Match(in predicate._table.PositionReference(enumerator.Row)))
+                if (pattern.Match(in predicate._table.PositionReference(Enumerator.Row)))
                     return true;
-                enumerator.Next();
+                Enumerator.Next();
             }
 
-            return enumerator.Row != Tables.Table.NoRow;
+            return Enumerator.Row != Tables.Table.NoRow;
         }
     }
 
@@ -212,22 +210,22 @@ namespace TED.Interpreter
         {
             if (Primed)
             {
-                enumerator = index.MakeEnumerator(index.Tree.LowerBound(keyCell.Value, inclusive: true));
+                Enumerator = index.EnumerateFrom(keyCell.Value);
                 Primed = false;
             }
             else
-                enumerator.Next();
+                Enumerator.Next();
 
-            while (enumerator.Row != Tables.Table.NoRow)
+            while (Enumerator.Row != Tables.Table.NoRow)
             {
-                if (!Comparer<TKey>.Default.Equals(keyCell.Value, enumerator.RowKeyValue))
+                if (!Comparer<TKey>.Default.Equals(keyCell.Value, Enumerator.RowKeyValue))
                     return false;
-                if (pattern.Match(in predicate._table.PositionReference(enumerator.Row)))
+                if (pattern.Match(in predicate._table.PositionReference(Enumerator.Row)))
                     return true;
-                enumerator.Next();
+                Enumerator.Next();
             }
 
-            return enumerator.Row != Tables.Table.NoRow;
+            return Enumerator.Row != Tables.Table.NoRow;
         }
     }
 
@@ -255,22 +253,22 @@ namespace TED.Interpreter
         {
             if (Primed)
             {
-                enumerator = index.MakeEnumerator(index.Tree.LowerBound(keyCell.Value, inclusive: true));
+                Enumerator = index.EnumerateFrom(keyCell.Value);
                 Primed = false;
             }
             else
-                enumerator.Next();
+                Enumerator.Next();
 
-            while (enumerator.Row != Tables.Table.NoRow)
+            while (Enumerator.Row != Tables.Table.NoRow)
             {
-                if (!Comparer<TKey>.Default.Equals(keyCell.Value, enumerator.RowKeyValue))
+                if (!Comparer<TKey>.Default.Equals(keyCell.Value, Enumerator.RowKeyValue))
                     return false;
-                if (pattern.Match(in predicate._table.PositionReference(enumerator.Row)))
+                if (pattern.Match(in predicate._table.PositionReference(Enumerator.Row)))
                     return true;
-                enumerator.Next();
+                Enumerator.Next();
             }
 
-            return enumerator.Row != Tables.Table.NoRow;
+            return Enumerator.Row != Tables.Table.NoRow;
         }
     }
 
@@ -298,22 +296,22 @@ namespace TED.Interpreter
         {
             if (Primed)
             {
-                enumerator = index.MakeEnumerator(index.Tree.LowerBound(keyCell.Value, inclusive: true));
+                Enumerator = index.EnumerateFrom(keyCell.Value);
                 Primed = false;
             }
             else
-                enumerator.Next();
+                Enumerator.Next();
 
-            while (enumerator.Row != Tables.Table.NoRow)
+            while (Enumerator.Row != Tables.Table.NoRow)
             {
-                if (!Comparer<TKey>.Default.Equals(keyCell.Value, enumerator.RowKeyValue))
+                if (!Comparer<TKey>.Default.Equals(keyCell.Value, Enumerator.RowKeyValue))
                     return false;
-                if (pattern.Match(in predicate._table.PositionReference(enumerator.Row)))
+                if (pattern.Match(in predicate._table.PositionReference(Enumerator.Row)))
                     return true;
-                enumerator.Next();
+                Enumerator.Next();
             }
 
-            return enumerator.Row != Tables.Table.NoRow;
+            return Enumerator.Row != Tables.Table.NoRow;
         }
     }
 
@@ -341,22 +339,22 @@ namespace TED.Interpreter
         {
             if (Primed)
             {
-                enumerator = index.MakeEnumerator(index.Tree.LowerBound(keyCell.Value, inclusive: true));
+                Enumerator = index.EnumerateFrom(keyCell.Value);
                 Primed = false;
             }
             else
-                enumerator.Next();
+                Enumerator.Next();
 
-            while (enumerator.Row != Tables.Table.NoRow)
+            while (Enumerator.Row != Tables.Table.NoRow)
             {
-                if (!Comparer<TKey>.Default.Equals(keyCell.Value, enumerator.RowKeyValue))
+                if (!Comparer<TKey>.Default.Equals(keyCell.Value, Enumerator.RowKeyValue))
                     return false;
-                if (pattern.Match(in predicate._table.PositionReference(enumerator.Row)))
+                if (pattern.Match(in predicate._table.PositionReference(Enumerator.Row)))
                     return true;
-                enumerator.Next();
+                Enumerator.Next();
             }
 
-            return enumerator.Row != Tables.Table.NoRow;
+            return Enumerator.Row != Tables.Table.NoRow;
         }
     }
 }

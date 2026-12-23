@@ -37,7 +37,7 @@ namespace CompilerTests
                     j = data__0.Item2;
 
                     // P[in j,in i]
-                    var enum__1 = P__0.MakeEnumerator(P__0.Tree.LowerBound(j, true));
+                    var enum__1 = P__0.EnumerateFrom(j);
                     if (enum__1.Row != Table.NoRow) goto match__1;
                     goto restart__0;
                     restart__1:

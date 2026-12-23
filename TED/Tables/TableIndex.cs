@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Linq;
-using System.Security.Cryptography.X509Certificates;
 using TED.Compiler;
 using TED.Interpreter;
 
@@ -95,13 +94,18 @@ namespace TED.Tables
         public bool CanMatchOn(IPattern pattern) => ColumnNumbers.All(pattern.IsReadModeAt);
 
         /// <summary>
+        /// True if this index can implement a sorted enumeration and this index's position has a bounded write in the pattern.
+        /// </summary>
+        public virtual bool CanEnumerateOrdered(IPattern patterm) => false;
+
+        /// <summary>
         /// Make an index, either keyed or not keyed, depending on the isKey argument
         /// </summary>
         internal static TableIndex MakeIndex<TRow, TColumn>(TablePredicate p, Table<TRow> t, int[] columnIndices,
             Table.Projection<TRow, TColumn> projection, IndexMode mode)
             => mode switch
             {
-                IndexMode.Key => (TableIndex)new KeyIndex<TRow, TColumn>(p, t, columnIndices, projection),
+                IndexMode.Key => new KeyIndex<TRow, TColumn>(p, t, columnIndices, projection),
                 IndexMode.NonKey => new GeneralIndex<TRow, TColumn>(p, t, columnIndices, projection),
                 IndexMode.Ordered => new BPlusTreeIndex<TRow, TColumn>(p, t, columnIndices, projection),
                 _ => throw new ArgumentException($"Invalid index mode for index")

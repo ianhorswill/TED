@@ -2065,7 +2065,7 @@ namespace TED
         /// <returns>Table of random assignments</returns>
         /// <exception cref="InvalidOperationException">If candidates table is not indexed.</exception>
         public static TablePredicate<T1, T2> AssignRandomly<T1, T2>(string name, TablePredicate<T1, T2> candidates) {
-            var candidateIndex = candidates.IndexFor(0, false) ??
+            var candidateIndex = candidates.IndexFor(new[] { 0 }, false) ??
                                  throw new InvalidOperationException($"Table {candidates.Name} must have an index for its first column");
             var cIndex = (GeneralIndex<(T1,T2), T1>)candidateIndex;
             var rng = new System.Random();
@@ -2382,7 +2382,7 @@ namespace TED
                 {
                     var o = (Table<(T, T)>)outTable;
                     var i = predicate.Table;
-                    var tableIndex = predicate.IndexFor(0, false);
+                    var tableIndex = predicate.IndexFor(new[] { 0 }, false);
                     if (tableIndex == null)
                         throw new InvalidOperationException(
                             $"Cannot take the transitive closure of {predicate.Name} because it is not indexed on its first argument.");
