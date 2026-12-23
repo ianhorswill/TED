@@ -8,6 +8,13 @@ namespace Tests
     [TestClass]
     public class IntensionalPredicateTests
     {
+        [TestInitialize]
+        public void TestInitialize()
+        {
+            var p = new Program("Test");
+            p.BeginPredicates();
+        }
+
         [TestMethod]
         public void DynamicCreation()
         {

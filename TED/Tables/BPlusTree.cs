@@ -566,7 +566,7 @@ namespace TED.Tables
         /// <paramref name="inclusive"/> is true, or the first key with value &gt; <paramref name="value"/> otherwise.
         /// If no such key exists the position is the end of the rightmost leaf.
         /// </summary>
-        private (int leaf, int index) LowerBound(T value, bool inclusive)
+        public (int leaf, int index) LowerBound(T value, bool inclusive)
         {
             var n = root;
             while (!isLeaf[n])
@@ -608,6 +608,54 @@ namespace TED.Tables
                 for (; i < c; i++) yield return Key(leaf, i);
                 leaf = next[leaf];
                 i = 0;
+            }
+        }
+
+        public Enumerator MakeEnumerator((int leaf, int index) start) => new Enumerator(this, start);
+
+        public struct Enumerator
+        {
+            private BPlusTree<T> tree;
+            private int leaf;
+            private int indexWithinLeaf;
+
+            /// <summary>
+            /// Currently selected table row
+            /// </summary>
+            public uint Row;
+
+            public T RowKeyValue => tree.valueOf(Row);
+
+            public Enumerator(BPlusTree<T> tree, (int leaf, int index) start)
+            {
+                this.tree = tree;
+                leaf = start.leaf;
+                indexWithinLeaf = start.index;
+                Row = (leaf == NoNode) ? Table.NoRow : tree.Key(leaf, indexWithinLeaf);
+            }
+
+            /// <summary>
+            /// Move to the next row within the index (next higher or same key value).
+            /// If successful, leaves the selected row index in Row.
+            /// </summary>
+            /// <returns>True if successful (i.e. wasn't already at the last row).</returns>
+            public bool Next()
+            {
+                if (++indexWithinLeaf >= tree.keyCount[leaf])
+                {
+                    // Move to the start of the next node
+                    leaf = tree.next[leaf];
+                    if (leaf == NoNode)
+                    {
+                        Row = Table.NoRow;
+                        return false;
+                    }
+                    indexWithinLeaf = 0;
+                }
+
+                // Move to the next key (i.e. table row) within this node.
+                Row = tree.Key(leaf, indexWithinLeaf);
+                return true;
             }
         }
 

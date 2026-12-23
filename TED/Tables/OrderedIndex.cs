@@ -4,9 +4,9 @@ using System.Text;
 
 namespace TED.Tables
 {
-    public abstract class OrderedIndex<TKey> : TableIndex
+    public abstract class OrderedIndex<TRow, TKey> : TableIndex<TRow, TKey>
     {
-        protected OrderedIndex(TablePredicate p, int[] columnNumbers) : base(p, columnNumbers)
+        protected OrderedIndex(TablePredicate p, int[] columnNumbers, Table.Projection<TRow, TKey> projection) : base(p, columnNumbers, projection)
         {
         }
     }

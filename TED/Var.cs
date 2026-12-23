@@ -77,6 +77,12 @@ namespace TED
         public IColumnSpec<T> Indexed => new IndexedColumnSpec<T>(this, IndexMode.NonKey);
 
         /// <summary>
+        /// Make a column spec for this variable that specifies this column should be indexed, but is not a key and the index should be sorted.
+        /// </summary>
+        // ReSharper disable once UnusedMember.Global
+        public IColumnSpec<T> Ordered => new IndexedColumnSpec<T>(this, IndexMode.Ordered);
+
+        /// <summary>
         /// Make a column spec for this variable that specifies this column should be indexed, but is not a key, and should have the specified priority.
         /// </summary>
         // ReSharper disable once UnusedMember.Global

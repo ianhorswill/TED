@@ -79,6 +79,7 @@ namespace TED {
                 var ind = columns[i].IndexMode switch {
                     IndexMode.Key => !columns[i].JointPartial ? IndexByKey(i) : IndexBy(i),
                     IndexMode.NonKey => IndexBy(i),
+                    IndexMode.Ordered => AddIndex(i, IndexMode.Ordered),
                     _ => null
                 };
                 if (ind == null) continue;
@@ -317,22 +318,22 @@ namespace TED {
         /// <summary>
         /// Add a key index
         /// </summary>
-        public TableIndex IndexByKey(int columnIndex) => AddIndex(columnIndex, true);
+        public TableIndex IndexByKey(int columnIndex) => AddIndex(columnIndex, IndexMode.Key);
 
         /// <summary>
         /// Add a key index
         /// </summary>
-        public TableIndex IndexByKey(IVariable column) => AddIndex(column, true);
+        public TableIndex IndexByKey(IVariable column) => AddIndex(column, IndexMode.Key);
 
         /// <summary>
         /// Add an index; the column isn't a key, i.e. rows aren't assumed to have unique values for this column
         /// </summary>
-        public TableIndex IndexBy(int columnIndex) => AddIndex(columnIndex, false);
+        public TableIndex IndexBy(int columnIndex) => AddIndex(columnIndex, IndexMode.NonKey);
 
         /// <summary>
         /// Add an index; the column isn't a key, i.e. rows aren't assumed to have unique values for this column
         /// </summary>
-        public TableIndex IndexBy(IVariable column) => AddIndex(column, false);
+        public TableIndex IndexBy(IVariable column) => AddIndex(column, IndexMode.NonKey);
 
         // ReSharper disable once UnusedMethodReturnValue.Local
         private TableIndex IndexByKey(int c1, int c2) => AddIndex(c1, c2, true);
@@ -352,9 +353,9 @@ namespace TED {
         public TableIndex IndexBy<TColumn1, TColumn2>(Var<TColumn1> c1, Var<TColumn2> c2)
             => AddIndex(c1, c2, false);
 
-        private TableIndex AddIndex(IVariable t, bool keyIndex) {
+        private TableIndex AddIndex(IVariable t, IndexMode mode) {
             var index = ColumnPositionOfDefaultVariable(t);
-            return AddIndex(index, keyIndex);
+            return AddIndex(index, mode);
         }
 
         /// <summary>
@@ -377,7 +378,7 @@ namespace TED {
                 (Table<TRow>)TableUntyped,
                 new[] { columnNumber1, columnNumber2 },
                 projection,
-                keyIndex);
+                keyIndex?IndexMode.Key:IndexMode.NonKey);
             tableIndex.SetCallGenerator(p =>
                 MakeIndexCall(tableIndex, p,
                     (ValueCell<TColumn1>)p.ArgumentCell(columnNumber1),
@@ -411,7 +412,7 @@ namespace TED {
         /// <summary>
         /// Add an index to the predicate's table
         /// </summary>
-        protected abstract TableIndex AddIndex(int columnIndex, bool keyIndex);
+        protected abstract TableIndex AddIndex(int columnIndex, IndexMode mode);
 
         /// <summary>
         /// Add a joint index to the predicate's table
@@ -1064,7 +1065,7 @@ namespace TED {
         public override TableGoal GetGoal(Term[] args) => this[CastArg<T1>(args[0], 1)];
 
         /// <inheritdoc />
-        protected override TableIndex AddIndex(int columnIndex, bool keyIndex) =>
+        protected override TableIndex AddIndex(int columnIndex, IndexMode mode) =>
             throw new NotImplementedException("Single-column tables shouldn't be indexed.  Instead, set the Unique property to true.");
 
         /// <inheritdoc />
@@ -1367,9 +1368,9 @@ namespace TED {
         public override TableGoal GetGoal(Term[] args) => this[CastArg<T1>(args[0], 1), CastArg<T2>(args[1], 2)];
 
         /// <inheritdoc />
-        protected override TableIndex AddIndex(int columnIndex, bool keyIndex) => columnIndex switch {
-            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2) r) => r.Item1, keyIndex)),
-            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2) r) => r.Item2, keyIndex)),
+        protected override TableIndex AddIndex(int columnIndex, IndexMode mode) => columnIndex switch {
+            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2) r) => r.Item1, mode)),
+            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2) r) => r.Item2, mode)),
             _ => throw new ArgumentException(
                      $"Attempt to add an index for nonexistent column number {columnIndex} to table {Name}")
         };
@@ -1678,6 +1679,11 @@ namespace TED {
                         (Pattern<T1, T2>)pattern,
                         gi,
                         cell),
+                BPlusTreeIndex<(T1, T2), TKey> oi =>
+                    new TableCallWithBPlusTreeIndex<TKey, T1, T2>(this,
+                        (Pattern<T1, T2>)pattern,
+                        oi,
+                        cell),
                 _ => throw new ArgumentException("Unknown index type")
             };
 
@@ -1760,10 +1766,10 @@ namespace TED {
             => this[CastArg<T1>(args[0], 1), CastArg<T2>(args[1], 2), CastArg<T3>(args[2], 3)];
 
         /// <inheritdoc />
-        protected override TableIndex AddIndex(int columnIndex, bool keyIndex) => columnIndex switch {
-            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3) r) => r.Item1, keyIndex)),
-            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3) r) => r.Item2, keyIndex)),
-            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3) r) => r.Item3, keyIndex)),
+        protected override TableIndex AddIndex(int columnIndex, IndexMode mode) => columnIndex switch {
+            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3) r) => r.Item1, mode)),
+            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3) r) => r.Item2, mode)),
+            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3) r) => r.Item3, mode)),
             _ => throw new ArgumentException(
                      $"Attempt to add an index for nonexistent column number {columnIndex} to table {Name}")
         };
@@ -2237,11 +2243,11 @@ namespace TED {
             => this[CastArg<T1>(args[0], 1), CastArg<T2>(args[1], 2), CastArg<T3>(args[2], 3), CastArg<T4>(args[3], 4)];
 
         /// <inheritdoc />
-        protected override TableIndex AddIndex(int columnIndex, bool keyIndex) => columnIndex switch {
-            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4) r) => r.Item1, keyIndex)),
-            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4) r) => r.Item2, keyIndex)),
-            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4) r) => r.Item3, keyIndex)),
-            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4) r) => r.Item4, keyIndex)),
+        protected override TableIndex AddIndex(int columnIndex, IndexMode mode) => columnIndex switch {
+            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4) r) => r.Item1, mode)),
+            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4) r) => r.Item2, mode)),
+            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4) r) => r.Item3, mode)),
+            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4) r) => r.Item4, mode)),
             _ => throw new ArgumentException(
                      $"Attempt to add an index for nonexistent column number {columnIndex} to table {Name}")
         };
@@ -2743,12 +2749,12 @@ namespace TED {
             => this[CastArg<T1>(args[0], 1), CastArg<T2>(args[1], 2), CastArg<T3>(args[2], 3), CastArg<T4>(args[3], 4), CastArg<T5>(args[4], 5)];
 
         /// <inheritdoc />
-        protected override TableIndex AddIndex(int columnIndex, bool keyIndex) => columnIndex switch {
-            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item1, keyIndex)),
-            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item2, keyIndex)),
-            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item3, keyIndex)),
-            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item4, keyIndex)),
-            4 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item5, keyIndex)),
+        protected override TableIndex AddIndex(int columnIndex, IndexMode mode) => columnIndex switch {
+            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item1, mode)),
+            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item2, mode)),
+            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item3, mode)),
+            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item4, mode)),
+            4 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5) r) => r.Item5, mode)),
             _ => throw new ArgumentException(
                      $"Attempt to add an index for nonexistent column number {columnIndex} to table {Name}")
         };
@@ -3279,13 +3285,13 @@ namespace TED {
                 CastArg<T4>(args[3], 4), CastArg<T5>(args[4], 5), CastArg<T6>(args[5], 6)];
 
         /// <inheritdoc />
-        protected override TableIndex AddIndex(int columnIndex, bool keyIndex) => columnIndex switch {
-            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item1, keyIndex)),
-            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item2, keyIndex)),
-            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item3, keyIndex)),
-            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item4, keyIndex)),
-            4 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item5, keyIndex)),
-            5 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item6, keyIndex)),
+        protected override TableIndex AddIndex(int columnIndex, IndexMode mode) => columnIndex switch {
+            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item1, mode)),
+            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item2, mode)),
+            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item3, mode)),
+            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item4, mode)),
+            4 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item5, mode)),
+            5 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6) r) => r.Item6, mode)),
             _ => throw new ArgumentException(
                      $"Attempt to add an index for nonexistent column number {columnIndex} to table {Name}")
         };
@@ -3846,14 +3852,14 @@ namespace TED {
                 CastArg<T4>(args[3], 4), CastArg<T5>(args[4], 5), CastArg<T6>(args[5], 6), CastArg<T7>(args[6], 7)];
 
         /// <inheritdoc />
-        protected override TableIndex AddIndex(int columnIndex, bool keyIndex) => columnIndex switch {
-            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item1, keyIndex)),
-            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item2, keyIndex)),
-            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item3, keyIndex)),
-            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item4, keyIndex)),
-            4 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item5, keyIndex)),
-            5 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item6, keyIndex)),
-            6 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item7, keyIndex)),
+        protected override TableIndex AddIndex(int columnIndex, IndexMode mode) => columnIndex switch {
+            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item1, mode)),
+            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item2, mode)),
+            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item3, mode)),
+            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item4, mode)),
+            4 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item5, mode)),
+            5 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item6, mode)),
+            6 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7) r) => r.Item7, mode)),
             _ => throw new ArgumentException(
                      $"Attempt to add an index for nonexistent column number {columnIndex} to table {Name}")
         };
@@ -4447,15 +4453,15 @@ namespace TED {
                     CastArg<T5>(args[4], 5), CastArg<T6>(args[5], 6), CastArg<T7>(args[6], 7), CastArg<T8>(args[7], 8)];
 
         /// <inheritdoc />
-        protected override TableIndex AddIndex(int columnIndex, bool keyIndex) => columnIndex switch {
-            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item1, keyIndex)),
-            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item2, keyIndex)),
-            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item3, keyIndex)),
-            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item4, keyIndex)),
-            4 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item5, keyIndex)),
-            5 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item6, keyIndex)),
-            6 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item7, keyIndex)),
-            7 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item8, keyIndex)),
+        protected override TableIndex AddIndex(int columnIndex, IndexMode mode) => columnIndex switch {
+            0 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item1, mode)),
+            1 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item2, mode)),
+            2 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item3, mode)),
+            3 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item4, mode)),
+            4 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item5, mode)),
+            5 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item6, mode)),
+            6 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item7, mode)),
+            7 => _table.AddIndex(MakeIndex(this, _table, columnIndex, (in (T1, T2, T3, T4, T5, T6, T7, T8) r) => r.Item8, mode)),
             _ => throw new ArgumentException(
                      $"Attempt to add an index for nonexistent column number {columnIndex} to table {Name}")
         };

@@ -9,6 +9,13 @@ namespace Tests
     [TestClass]
     public class PreprocessorTests
     {
+        [TestInitialize]
+        public void TestInitialize()
+        {
+            var p = new Program("Test");
+            p.BeginPredicates();
+        }
+
         [TestMethod]
         public void FunctionalExpressionsTest()
         {

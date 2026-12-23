@@ -14,8 +14,12 @@
         /// </summary>
         Key = 1,
         /// <summary>
-        /// Index but not as a key
+        /// Index but not as a key and not sorted
         /// </summary>
-        NonKey = 2
+        NonKey = 2,
+        /// <summary>
+        /// Index but sorted
+        /// </summary>
+        Ordered = 3
     }
 }

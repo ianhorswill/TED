@@ -8,6 +8,13 @@ namespace Tests
     [TestClass]
     public class FunctionalExpressionTests
     {
+        [TestInitialize]
+        public void TestInitialize()
+        {
+            var p = new Program("Test");
+            p.BeginPredicates();
+        }
+
         [TestMethod]
         public void Evaluation()
         {

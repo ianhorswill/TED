@@ -98,14 +98,18 @@ namespace TED.Tables
         /// Make an index, either keyed or not keyed, depending on the isKey argument
         /// </summary>
         internal static TableIndex MakeIndex<TRow, TColumn>(TablePredicate p, Table<TRow> t, int[] columnIndices,
-            Table.Projection<TRow, TColumn> projection, bool isKey)
-            => isKey
-                ? (TableIndex)new KeyIndex<TRow, TColumn>(p, t, columnIndices, projection)
-                : new GeneralIndex<TRow, TColumn>(p, t, columnIndices, projection);
+            Table.Projection<TRow, TColumn> projection, IndexMode mode)
+            => mode switch
+            {
+                IndexMode.Key => (TableIndex)new KeyIndex<TRow, TColumn>(p, t, columnIndices, projection),
+                IndexMode.NonKey => new GeneralIndex<TRow, TColumn>(p, t, columnIndices, projection),
+                IndexMode.Ordered => new BPlusTreeIndex<TRow, TColumn>(p, t, columnIndices, projection),
+                _ => throw new ArgumentException($"Invalid index mode for index")
+            };
 
-        internal static TableIndex MakeIndex<TRow, TColumn>(TablePredicate p, Table<TRow> t, int columnIndex,
-            Table.Projection<TRow, TColumn> projection, bool isKey) =>
-            MakeIndex(p, t, new[] { columnIndex }, projection, isKey);
+    internal static TableIndex MakeIndex<TRow, TColumn>(TablePredicate p, Table<TRow> t, int columnIndex,
+            Table.Projection<TRow, TColumn> projection, IndexMode mode) =>
+            MakeIndex(p, t, new[] { columnIndex }, projection, mode);
 
         /// <summary>
         /// Make a call using arguments p and this index.

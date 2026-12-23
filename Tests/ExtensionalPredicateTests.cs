@@ -10,6 +10,13 @@ namespace Tests
     [TestClass]
     public class ExtensionalPredicateTests
     {
+        [TestInitialize]
+        public void TestInitialize()
+        {
+            var p = new Program("Test");
+            p.BeginPredicates();
+        }
+
         [TestMethod]
         public void MatchConstant()
         {
@@ -101,6 +108,24 @@ namespace Tests
 
             var result = Predicate("result", x).If(t[x, y > 8]);
             CollectionAssert.AreEqual(new int[] { 9,10, 11, 12, 13,14,15,16,17,18}, result.ToArray());
+        }
+
+        [TestMethod]
+        public void OrderIndexUnboundedMatchTest()
+        {
+            var p = new Program(nameof(OrderIndexUnboundedMatchTest));
+            p.BeginPredicates();
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var t = Predicate("t", x, y.Ordered);
+            for (var i = 0; i < 10; i++)
+            for (var j = 0; j < 10; j++)
+                t.AddRow(i, i+j);
+
+            var result = Predicate("result", x).If(t[x, 5]);
+            p.EndPredicates();
+            var actual = result.ToArray();
+            CollectionAssert.AreEqual(new[] { 0, 1,2,3,4,5 }, actual);
         }
 
         [TestMethod]

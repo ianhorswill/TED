@@ -7,6 +7,13 @@ namespace Tests
     [TestClass]
     public class PrimitiveTests
     {
+        [TestInitialize]
+        public void TestInitialize()
+        {
+            var p = new Program("Test");
+            p.BeginPredicates();
+        }
+
         [TestMethod]
         public void LessThanTest()
         {
