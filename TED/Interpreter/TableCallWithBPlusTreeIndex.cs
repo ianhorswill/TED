@@ -33,16 +33,19 @@ namespace TED.Interpreter
             var rowData = $"data{identifierSuffix}";
 
             var cellName = Cell.Name;
-            var indexedValue = Cell.IsVariable?$"in {cellName}":compiler.ToSourceExpression(Cell.BoxedValue);
+            var indexedValue = Cell.IsVariable?cellName:compiler.ToSourceExpression(Cell.BoxedValue);
+            var enumerator = $"enum{identifierSuffix}";
+            var rowNumber = $"{enumerator}.Row";
 
-            var rowNumber = compiler.LocalVariable($"row{identifierSuffix}", typeof(uint), $"{Compiler.Compiler.VariableNameForIndex(Index)}.FirstRowWithValue({indexedValue})");
+            var indexName = Compiler.Compiler.VariableNameForIndex(Index);
+            compiler.Indented($"var {enumerator} = {indexName}.MakeEnumerator({indexName}.Tree.LowerBound({indexedValue}, true));");
             compiler.Indented($"if ({rowNumber} != Table.NoRow) {match.Invoke};");
             compiler.Indented(fail.Invoke+";");
             compiler.Label(restart);
-            compiler.Indented($"{rowNumber} = {Compiler.Compiler.VariableNameForIndex(Index)}.NextRow[{rowNumber}];");
-            compiler.Indented($"if ({rowNumber} == Table.NoRow) {fail.Invoke};");
+            compiler.Indented($"if (!{enumerator}.Next()) {fail.Invoke};");
             compiler.Label(match);
             compiler.Indented($"ref var {rowData} = ref {Table.Name}.Data[{rowNumber}];");
+            compiler.Indented($"if ({enumerator}.RowKeyValue != {indexedValue}) {fail.Invoke};");
             compiler.CompilePatternMatch(rowData, ArgumentPattern, restart, Index.ColumnNumbers);
             return restart;
         }

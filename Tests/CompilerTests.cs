@@ -158,27 +158,27 @@ namespace Tests
             CollectionAssert.AreEqual(interpreted, compiled);
         }
 
-        //[TestMethod]
-        //public void OrderIndexed()
-        //{
-        //    var i = (Var<int>)"i";
-        //    var j = (Var<int>)"j";
-        //    var program = new Simulation(nameof(OrderIndexed));
-        //    program.BeginPredicates();
-        //    var P = Predicate("P", i.Ordered, j);
-        //    for (int a = 0; a < 10; a++)
-        //    for (int b = 0; b < 20; b += 2)
-        //        P.AddRow(a, b);
-        //    var Q = Predicate("Q", i, j).If(P[i, j], P[j, i]);
-        //    program.EndPredicates();
-        //    program.Update();
-        //    var interpreted = Q.ToArray();
-        //    new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
-        //    Compiler.Link(program);
-        //    Q.ForceRecompute();
-        //    var compiled = Q.ToArray();
-        //    CollectionAssert.AreEqual(interpreted, compiled);
-        //}
+        [TestMethod]
+        public void OrderIndexed()
+        {
+            var i = (Var<int>)"i";
+            var j = (Var<int>)"j";
+            var program = new Simulation(nameof(OrderIndexed));
+            program.BeginPredicates();
+            var P = Predicate("P", i.Ordered, j);
+            for (int a = 0; a < 10; a++)
+                for (int b = 0; b < 20; b += 2)
+                    P.AddRow(a, b);
+            var Q = Predicate("Q", i, j).If(P[i, j], P[j, i]);
+            program.EndPredicates();
+            program.Update();
+            var interpreted = Q.ToArray();
+            new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
+            Compiler.Link(program);
+            Q.ForceRecompute();
+            var compiled = Q.ToArray();
+            CollectionAssert.AreEqual(interpreted, compiled);
+        }
 
         [TestMethod]
         public void EvalWrite()

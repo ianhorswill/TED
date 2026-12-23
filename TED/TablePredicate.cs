@@ -1861,6 +1861,11 @@ namespace TED {
                         (Pattern<T1, T2, T3>)pattern,
                         gi,
                         cell),
+                BPlusTreeIndex<(T1, T2, T3), TKey> oi =>
+                    new TableCallWithBPlusTreeIndex<TKey, T1, T2, T3>(this,
+                        (Pattern<T1, T2, T3>)pattern,
+                        oi,
+                        cell),
                 _ => throw new ArgumentException("Unknown index type")
             };
 
@@ -2343,6 +2348,11 @@ namespace TED {
                     new TableCallWithGeneralIndex<TKey, T1, T2, T3, T4>(this,
                         (Pattern<T1, T2, T3, T4>)pattern,
                         gi,
+                        cell),
+                BPlusTreeIndex<(T1, T2, T3, T4), TKey> oi =>
+                    new TableCallWithBPlusTreeIndex<TKey, T1, T2, T3, T4>(this,
+                        (Pattern<T1, T2, T3, T4>)pattern,
+                        oi,
                         cell),
                 _ => throw new ArgumentException("Unknown index type")
             };
@@ -2858,6 +2868,11 @@ namespace TED {
                     new TableCallWithGeneralIndex<TKey, T1, T2, T3, T4, T5>(this,
                         (Pattern<T1, T2, T3, T4, T5>)pattern,
                         gi,
+                        cell),
+                BPlusTreeIndex<(T1, T2, T3, T4, T5), TKey> oi =>
+                    new TableCallWithBPlusTreeIndex<TKey, T1, T2, T3, T4, T5>(this,
+                        (Pattern<T1, T2, T3, T4, T5>)pattern,
+                        oi,
                         cell),
                 _ => throw new ArgumentException("Unknown index type")
             };
@@ -3405,6 +3420,11 @@ namespace TED {
                     new TableCallWithGeneralIndex<TKey, T1, T2, T3, T4, T5, T6>(this,
                         (Pattern<T1, T2, T3, T4, T5, T6>)pattern,
                         gi,
+                        cell),
+                BPlusTreeIndex<(T1, T2, T3, T4, T5, T6), TKey> oi =>
+                    new TableCallWithBPlusTreeIndex<TKey, T1, T2, T3, T4, T5, T6>(this,
+                        (Pattern<T1, T2, T3, T4, T5, T6>)pattern,
+                        oi,
                         cell),
                 _ => throw new ArgumentException("Unknown index type")
             };
@@ -3985,6 +4005,11 @@ namespace TED {
                     new TableCallWithGeneralIndex<TKey, T1, T2, T3, T4, T5, T6, T7>(this,
                         (Pattern<T1, T2, T3, T4, T5, T6, T7>)pattern,
                         gi,
+                        cell),
+                BPlusTreeIndex<(T1, T2, T3, T4, T5, T6, T7), TKey> oi =>
+                    new TableCallWithBPlusTreeIndex<TKey, T1, T2, T3, T4, T5, T6, T7>(this,
+                        (Pattern<T1, T2, T3, T4, T5, T6, T7>)pattern,
+                        oi,
                         cell),
                 _ => throw new ArgumentException("Unknown index type")
             };
@@ -4602,6 +4627,11 @@ namespace TED {
                     new TableCallWithGeneralIndex<TKey, T1, T2, T3, T4, T5, T6, T7, T8>(this,
                         (Pattern<T1, T2, T3, T4, T5, T6, T7, T8>)pattern,
                         gi,
+                        cell),
+                BPlusTreeIndex<(T1, T2, T3, T4, T5, T6, T7, T8), TKey> oi =>
+                    new TableCallWithBPlusTreeIndex<TKey, T1, T2, T3, T4, T5, T6, T7, T8>(this,
+                        (Pattern<T1, T2, T3, T4, T5, T6, T7, T8>)pattern,
+                        oi,
                         cell),
                 _ => throw new ArgumentException("Unknown index type")
             };
