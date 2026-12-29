@@ -1,4 +1,5 @@
-﻿using TED.Interpreter;
+﻿using System.Collections.Generic;
+using TED.Interpreter;
 using TED.Preprocessing;
 
 namespace TED
@@ -9,7 +10,7 @@ namespace TED
     public abstract class FunctionalExpression<T> : UnboundedTerm<T>, IFunctionalExpression
     {
         ///<inheritdoc />
-        public override bool RequiresHoisting => true;
+        public override IEnumerable<Term> TermsToHoist => new Term[] { this };
 
         /// <inheritdoc />
         public override (Term Expression, Term Replacement, Goal EvalGoal) HoistInfo()

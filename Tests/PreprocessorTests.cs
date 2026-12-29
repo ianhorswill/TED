@@ -28,6 +28,62 @@ namespace Tests
         }
 
         [TestMethod]
+        public void RequiresHoistingByTermKind()
+        {
+            var a = (Var<int>)"a";
+            var y = (Var<int>)"y";
+            var lower = a - 1;
+            var upper = a + 1;
+
+            // Variables and constants need nothing hoisted.
+            Assert.AreEqual(0, a.TermsToHoist.Count());
+            Assert.AreEqual(0, Constant(3).TermsToHoist.Count());
+            // A functional expression is hoisted as a whole: just itself, not its subexpressions.
+            CollectionAssert.AreEqual(new Term[] { upper }, upper.TermsToHoist.ToArray());
+            var nested = (a + 1) * 2;
+            CollectionAssert.AreEqual(new Term[] { nested }, nested.TermsToHoist.ToArray());
+            // A bounded variable is never hoisted itself, only computed bounds.
+            Assert.AreEqual(0, (y > 3).TermsToHoist.Count());
+            Assert.AreEqual(0, (y > a).TermsToHoist.Count());
+            CollectionAssert.AreEqual(new Term[] { upper }, (y > upper).TermsToHoist.ToArray());
+            CollectionAssert.AreEqual(new Term[] { upper }, (y < upper).TermsToHoist.ToArray());
+            CollectionAssert.AreEqual(new Term[] { upper }, ((y > 3) < upper).TermsToHoist.ToArray());
+            CollectionAssert.AreEqual(new Term[] { lower }, ((y >= lower) <= 10).TermsToHoist.ToArray());
+            CollectionAssert.AreEqual(new Term[] { lower, upper }, y.InClosedOpen(lower, upper).TermsToHoist.ToArray());
+        }
+
+        [TestMethod]
+        public void HoistBoundedVariableBounds()
+        {
+            // Hoisting replaces the bounds' expressions with temporaries computed by Eval goals before the call;
+            // the bounded variable stays in place as the argument.
+            var a = (Var<int>)"a";
+            var y = (Var<int>)"y";
+            var P = Predicate(nameof(HoistBoundedVariableBounds), a, y);
+            var lower = a - 1;
+            var upper = a + 1;
+            var g = P[a, y.InClosedOpen(lower, upper)];
+            CollectionAssert.AreEqual(new Term[] { lower, upper }, Preprocessor.ArgumentsToHoist(g).ToArray());
+
+            var hoisted = Preprocessor.HoistFunctionalExpressions(g).ToArray();
+            Assert.AreEqual(3, hoisted.Length);
+            Assert.IsInstanceOfType(hoisted[0].Predicate, typeof(EvalPrimitive<int>));
+            Assert.AreSame(lower, hoisted[0].Arguments[1]);
+            Assert.IsInstanceOfType(hoisted[1].Predicate, typeof(EvalPrimitive<int>));
+            Assert.AreSame(upper, hoisted[1].Arguments[1]);
+            var call = hoisted[2];
+            Assert.AreEqual(P, call.Predicate);
+            var bounded = (BoundedVariable<int>)call.Arguments[1];
+            Assert.AreSame(y, bounded.Variable);
+            Assert.IsInstanceOfType<Var<int>>(bounded.LowerBound);
+            Assert.IsInstanceOfType<Var<int>>(bounded.UpperBound);
+            Assert.AreSame(bounded.LowerBound, hoisted[0].Arguments[0]);
+            Assert.AreSame(bounded.UpperBound, hoisted[1].Arguments[0]);
+            // Nothing left to hoist
+            Assert.AreEqual(0, Preprocessor.ArgumentsToHoist(call).Count());
+        }
+
+        [TestMethod]
         public void HoistGoal()
         {
             var n = (Var<int>)"n";

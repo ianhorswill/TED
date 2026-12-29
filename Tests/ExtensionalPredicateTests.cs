@@ -210,6 +210,34 @@ namespace Tests
         }
 
         [TestMethod]
+        public void ComputedBoundsWithIndex()
+        {
+            // Bounds that are functional expressions get hoisted into temporaries before the indexed call.
+            var a = (Var<int>)"a";
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var t = MakeOrderedTable(nameof(ComputedBoundsWithIndex) + "_t");
+            var thresholds = Predicate(nameof(ComputedBoundsWithIndex) + "_thresholds", new[] { 3, 6 }, "a");
+            var lower = Predicate(nameof(ComputedBoundsWithIndex) + "_lower", a, y).If(thresholds[a], t[x, y > a + 1]);
+            var range = Predicate(nameof(ComputedBoundsWithIndex) + "_range", a, y).If(thresholds[a], t[x, y.InClosed(a - 1, a + 1)]);
+            CollectionAssert.AreEquivalent(new[] { (3, 5), (3, 6), (3, 7), (3, 8), (3, 9), (6, 8), (6, 9) }, lower.ToArray().Distinct().ToArray());
+            CollectionAssert.AreEquivalent(new[] { (3, 2), (3, 3), (3, 4), (6, 5), (6, 6), (6, 7) }, range.ToArray().Distinct().ToArray());
+        }
+
+        [TestMethod]
+        public void ComputedBoundsWithoutIndex()
+        {
+            var a = (Var<int>)"a";
+            var person = (Var<string>)"person";
+            var age = (Var<int>)"age";
+            var t = new TablePredicate<string, int>(nameof(ComputedBoundsWithoutIndex) + "_t", person, age);
+            t.AddRows([("fred", 18), ("jane", 21), ("jeet", 36), ("myra", 40), ("jesus", 55)]);
+            var midpoints = Predicate(nameof(ComputedBoundsWithoutIndex) + "_mid", new[] { 20, 40 }, "a");
+            var result = Predicate(nameof(ComputedBoundsWithoutIndex), a, person).If(midpoints[a], t[person, age.InClosedOpen(a - 2, a + 2)]);
+            CollectionAssert.AreEquivalent(new[] { (20, "fred"), (20, "jane"), (40, "myra") }, result.ToArray());
+        }
+
+        [TestMethod]
         public void RangeHelpersWithIndex()
         {
             // Each helper differs only in which ends of the range are included, so check the boundary values.

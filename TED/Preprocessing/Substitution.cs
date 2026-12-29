@@ -31,35 +31,7 @@ namespace TED.Preprocessing
 
         public void ReplaceWithUntyped(Term oldV, Term newV) => Substitutions[oldV] = newV; 
 
-        public Term<T> Substitute<T>(Term<T> old)
-        {
-            return old.ApplySubstitution(this);
-            //switch (old)
-            //{
-            //    case Var<T> v:
-            //        if (!Substitutions.TryGetValue(v, out AnyTerm newV))
-            //        {
-            //            if (!AlphaConvert)
-            //                return old;
-            //            newV = v.Clone();
-            //            Substitutions[v] = newV;
-            //        }
-
-            //        return (Term<T>)newV;
-
-            //    case FunctionalExpression<T> _:
-            //        if (Substitutions.TryGetValue(old, out var newValue))
-            //            return (Term<T>)newValue;
-            //        return old;
-
-            //    case Constant<AnyGoal> goalTerm:
-            //        return (Term<T>)(object)(new Constant<AnyGoal>(goalTerm.Value.RenameArguments(this)));
-
-            //    default:
-            //        return old;
-
-            //}
-        }
+        public Term<T> Substitute<T>(Term<T> old) => old.ApplySubstitution(this);
 
         /// <summary>
         /// Apply substitution to a variable, returning the variable it's mapped to or the original variable.

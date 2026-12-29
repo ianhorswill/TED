@@ -135,10 +135,12 @@ namespace TED.Preprocessing
         }
 
         /// <summary>
-        /// The arguments of the goal that happen to be functional expressions.
+        /// The functional expressions that have to be hoisted out of the goal: arguments that are functional
+        /// expressions, plus any inside other arguments (e.g. the bounds of a bounded variable).  Terms compare by
+        /// reference, so Distinct keeps an expression object that appears more than once from being hoisted twice.
         /// </summary>
         public static IEnumerable<Term> ArgumentsToHoist(Goal g) =>
-            g.Arguments.Where(a => a.RequiresHoisting);
+            g.Arguments.SelectMany(a => a.TermsToHoist).Distinct();
 
 
         /// <summary>

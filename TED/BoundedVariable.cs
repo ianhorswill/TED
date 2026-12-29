@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using TED.Interpreter;
 using TED.Preprocessing;
 using TED.Primitives;
@@ -93,8 +95,14 @@ namespace TED
             return AndPrimitive.Singleton[comp, upperOp[v.Variable, v.UpperBound!]];
         }
 
-        /// <inheritdoc />
-        public override bool RequiresHoisting => LowerBound?.RequiresHoisting ?? (UpperBound?.RequiresHoisting ?? false);
+        /// <summary>
+        /// The functional expressions in the bounds, if any.  The bounded variable itself is never hoisted (it has no
+        /// value to compute), only its bounds; Preprocessor.HoistedVersion then substitutes the temporary variables
+        /// into the bounds via ApplySubstitution.
+        /// </summary>
+        public override IEnumerable<Term> TermsToHoist =>
+            (LowerBound?.TermsToHoist ?? Enumerable.Empty<Term>())
+            .Concat(UpperBound?.TermsToHoist ?? Enumerable.Empty<Term>());
 
         ///// <inheritdoc />
         //public override (Term Expression, Term Replacement, Goal EvalGoal) HoistInfo()

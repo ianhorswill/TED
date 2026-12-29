@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using TED.Interpreter;
 using TED.Preprocessing;
 
@@ -76,9 +77,12 @@ namespace TED
         }
 
         /// <summary>
-        /// If true, this term is or contains a function expression and therefore requires hoisting.
+        /// The functional expressions in this term that have to be hoisted out of a goal that uses it as an argument:
+        /// each is replaced with a temporary variable that an Eval goal placed before the goal computes.
+        /// A functional expression returns itself; a term that contains functional expressions (e.g. a bounded
+        /// variable whose bounds are computed) returns those; everything else returns nothing.
         /// </summary>
-        public virtual bool RequiresHoisting => false;
+        public virtual IEnumerable<Term> TermsToHoist => Array.Empty<Term>();
 
         /// <summary>
         /// Return the information necessary to hoist a FunctionalExpression from a goal.

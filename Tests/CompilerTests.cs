@@ -280,6 +280,26 @@ namespace Tests
         }
 
         [TestMethod]
+        public void OrderIndexedComputedRange()
+        {
+            // Both bounds are functional expressions, hoisted into temporaries computed before the indexed call.
+            var a = (Var<int>)"a";
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var program = new Simulation(nameof(OrderIndexedComputedRange));
+            program.BeginPredicates();
+            var t = OrderedTable(x, y);
+            var thresholds = Predicate("thresholds", new[] { 3, 6 }, "a");
+            var result = Predicate("result", a, y).If(thresholds[a], t[x, y.InClosed(a - 1, a + 1)]);
+            program.EndPredicates();
+            // Each (a, y) occurs once for each of the 10 rows with that y.
+            var expected = new[] { 3, 6 }
+                .SelectMany(threshold => Enumerable.Range(threshold - 1, 3).SelectMany(j => Enumerable.Repeat((threshold, j), 10)))
+                .ToArray();
+            AssertCompiledMatchesInterpreted(program, result, result.ToArray, expected);
+        }
+
+        [TestMethod]
         public void OrderIndexedRangeThreeColumns()
         {
             // The indexed column is in the middle, and another argument still has to be matched against each row.
