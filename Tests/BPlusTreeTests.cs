@@ -309,5 +309,205 @@ namespace Tests
                 AssertSequence(present.OrderBy(x => values[(int)x]).ThenBy(x => x), tree);
             }
         }
+
+        #region LowerBound / Enumerator (the path ordered-index calls use)
+        /// <summary>
+        /// Run an Enumerator from LowerBound(bound, inclusive) to the end, checking the position LowerBound returned is
+        /// valid and that stepping past the end is safe.
+        /// </summary>
+        private static List<uint> EnumerateLowerBound(BPlusTree<int> tree, int bound, bool inclusive)
+        {
+            var position = tree.LowerBound(bound, inclusive);
+            Assert.IsTrue(tree.IsValidPosition(position),
+                $"LowerBound({bound}, {inclusive}) returned invalid position {position}");
+            var e = tree.MakeEnumerator(position);
+            var result = new List<uint>();
+            while (e.Row != Table.NoRow)
+            {
+                result.Add(e.Row);
+                e.Next();
+            }
+            Assert.IsFalse(e.Next(), "Next() past the end should return false");
+            Assert.AreEqual(Table.NoRow, e.Row);
+            return result;
+        }
+
+        [TestMethod]
+        public void LowerBoundAtEveryLeafBoundary()
+        {
+            // value[k] == k, so every value is a potential leaf boundary.  Small orders give many leaves and levels.
+            foreach (var order in new[] { 4, 5, 6, 7, 8, 16 })
+            {
+                const int n = 200;
+                var values = Enumerable.Range(0, n).ToArray();
+                var tree = Build(values, order);
+                for (var v = -1; v <= n; v++)
+                {
+                    var bound = v;
+                    AssertSequence(ExpectedOrder(values, x => x >= bound), EnumerateLowerBound(tree, bound, true));
+                    AssertSequence(ExpectedOrder(values, x => x > bound), EnumerateLowerBound(tree, bound, false));
+                }
+            }
+        }
+
+        [TestMethod]
+        public void LowerBoundWithRunsOfTiesSpanningLeaves()
+        {
+            // Runs of equal values longer than a leaf, so a run starts/ends at arbitrary points within leaves and
+            // separators share values with the keys on both sides of them.
+            foreach (var order in new[] { 4, 5, 8 })
+            foreach (var runLength in new[] { 1, 2, 3, 4, 7, 15, 16, 17 })
+            {
+                var values = Enumerable.Range(0, 120).Select(i => i / runLength).ToArray();
+                var tree = Build(values, order);
+                for (var v = -1; v <= values.Max() + 1; v++)
+                {
+                    var bound = v;
+                    AssertSequence(ExpectedOrder(values, x => x >= bound), EnumerateLowerBound(tree, bound, true));
+                    AssertSequence(ExpectedOrder(values, x => x > bound), EnumerateLowerBound(tree, bound, false));
+                }
+            }
+        }
+
+        [TestMethod]
+        public void LowerBoundOnEmptyTree()
+        {
+            var tree = Build(Array.Empty<int>());
+            Assert.AreEqual(0, EnumerateLowerBound(tree, 0, true).Count);
+            Assert.AreEqual(0, EnumerateLowerBound(tree, 0, false).Count);
+
+            // Starting from the leftmost leaf (what EnumerateAll does) must also see nothing.
+            var e = tree.MakeEnumerator((tree.LeftmostLeaf(), 0));
+            Assert.AreEqual(Table.NoRow, e.Row);
+            Assert.IsFalse(e.Next());
+            Assert.IsFalse(e.Next());
+        }
+
+        [TestMethod]
+        public void LowerBoundOnTreeEmptiedByRemoval()
+        {
+            // After draining, the root is an empty leaf again but its key slots still hold the old keys.
+            var values = Enumerable.Range(0, 50).ToArray();
+            var tree = Build(values, order: 4);
+            for (var k = 0u; k < values.Length; k++) tree.Remove(k);
+            tree.Validate();
+            Assert.AreEqual(0, EnumerateLowerBound(tree, -1, true).Count);
+            Assert.AreEqual(0, EnumerateLowerBound(tree, 10, false).Count);
+            Assert.AreEqual(Table.NoRow, tree.MakeEnumerator((tree.LeftmostLeaf(), 0)).Row);
+        }
+
+        [TestMethod]
+        public void EnumerateAllVisitsEverythingOnce()
+        {
+            foreach (var order in new[] { 4, 5, 32 })
+            foreach (var n in new[] { 1, 2, 3, 4, 5, 31, 32, 33, 100 })
+            {
+                var values = Enumerable.Range(0, n).Select(i => (i * 7) % n).ToArray();
+                var tree = Build(values, order);
+                var e = tree.MakeEnumerator((tree.LeftmostLeaf(), 0));
+                var seen = new List<uint>();
+                while (e.Row != Table.NoRow)
+                {
+                    seen.Add(e.Row);
+                    e.Next();
+                }
+                AssertSequence(ExpectedOrder(values), seen);
+            }
+        }
+        #endregion
+
+        #region Structural invariants
+        [TestMethod]
+        public void InvariantsHoldThroughSequentialInsertAndDrain()
+        {
+            // Ascending and descending insertion each split nodes at one edge only; draining from either end
+            // exercises borrow-from-left, borrow-from-right, and merge at the edges of every level.
+            foreach (var order in new[] { 4, 5, 6, 7, 255 })
+            foreach (var ascendingInsert in new[] { true, false })
+            foreach (var ascendingRemove in new[] { true, false })
+            {
+                const int n = 600;
+                var values = Enumerable.Range(0, n).ToArray();
+                var tree = new BPlusTree<int>(k => values[(int)k], Comparer<int>.Default, order);
+                var insertOrder = Enumerable.Range(0, n).Select(i => (uint)(ascendingInsert ? i : n - 1 - i));
+                foreach (var k in insertOrder)
+                {
+                    tree.Insert(k);
+                    tree.Validate();
+                }
+
+                var removeOrder = Enumerable.Range(0, n).Select(i => (uint)(ascendingRemove ? i : n - 1 - i));
+                foreach (var k in removeOrder)
+                {
+                    Assert.IsTrue(tree.Remove(k));
+                    tree.Validate();
+                }
+                Assert.AreEqual(0, tree.Count);
+
+                // The tree must be fully usable again after being drained.
+                foreach (var k in insertOrder) tree.Insert(k);
+                tree.Validate();
+                AssertSequence(ExpectedOrder(values), tree);
+            }
+        }
+
+        [TestMethod]
+        public void RemovedKeysAreNeverConsulted()
+        {
+            // Mimics table rows being deleted and reused: once a key is removed its value is unavailable, and when it
+            // is re-inserted it may have a different value.  Any separator still referring to a removed key would
+            // read its value (throwing) or misroute searches.  The tree is validated after every operation and its
+            // range queries are checked against an oracle as it goes.
+            foreach (var order in new[] { 4, 5, 6, 7, 9, 16, 255 })
+            for (var seed = 0; seed < 6; seed++)
+            {
+                var rand = new Random(seed * 1000 + order);
+                var n = rand.Next(1, 500);
+                var range = rand.Next(1, 40);
+                var values = new int[n];
+                var alive = new bool[n];
+                var tree = new BPlusTree<int>(
+                    k => alive[k] ? values[k] : throw new InvalidOperationException($"Value of removed key {k} was read"),
+                    Comparer<int>.Default, order);
+                var present = new HashSet<uint>();
+                var steps = rand.Next(1, 3000);
+
+                for (var step = 0; step < steps; step++)
+                {
+                    var k = (uint)rand.Next(n);
+                    var removeBias = step < steps / 2 ? 3 : 1; // mostly grow, then mostly shrink
+                    if (alive[k])
+                    {
+                        if (rand.Next(removeBias + 1) != 0) continue;
+                        Assert.IsTrue(tree.Remove(k));
+                        alive[k] = false;
+                        present.Remove(k);
+                    }
+                    else
+                    {
+                        values[k] = rand.Next(range);
+                        alive[k] = true;
+                        tree.Insert(k);
+                        present.Add(k);
+                    }
+                    tree.Validate();
+
+                    if (step % 101 != 0 && step != steps - 1) continue;
+                    var expected = present.OrderBy(x => values[(int)x]).ThenBy(x => x).ToList();
+                    AssertSequence(expected, tree);
+                    for (var v = -1; v <= range; v++)
+                    {
+                        var bound = v;
+                        AssertSequence(expected.Where(x => values[(int)x] >= bound), EnumerateLowerBound(tree, bound, true));
+                        AssertSequence(expected.Where(x => values[(int)x] > bound), EnumerateLowerBound(tree, bound, false));
+                        AssertSequence(expected.Where(x => values[(int)x] >= bound), tree.GreaterThanOrEqual(bound));
+                        AssertSequence(expected.Where(x => values[(int)x] > bound), tree.GreaterThan(bound));
+                        AssertSequence(expected.Where(x => values[(int)x] < bound), tree.LessThan(bound));
+                        AssertSequence(expected.Where(x => values[(int)x] <= bound), tree.LessThanOrEqual(bound));
+                    }
+                }
+            }
+        }
+        #endregion
     }
 }

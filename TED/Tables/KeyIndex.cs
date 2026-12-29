@@ -149,7 +149,6 @@ namespace TED.Tables
         {
             if (Deletions > Buckets.Length / 4)
             {
-                Clear();
                 Reindex();
                 return; // Reindex calls Add, so we don't want to fall through to Add after finishing reindexing
             }
@@ -207,10 +206,13 @@ namespace TED.Tables
         }
 
         /// <summary>
-        /// Reindex the table.  Call Clear() first.
+        /// Clear the index and re-add every row of the table.
         /// </summary>
         internal override void Reindex()
         {
+            Clear();
+            // Reset the deletion count, or Add would keep deciding the index needs rebuilding and recurse forever.
+            Deletions = 0;
             // Build the initial index
             for (var i = 0u; i < table.Length; i++)
                 Add(i);

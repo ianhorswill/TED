@@ -44,26 +44,25 @@ namespace TED
             UpperBoundInclusive = upperBoundInclusive;
         }
 
-        private string MaybeEquals(bool inclusive) => inclusive ? "=" : "";
-
         internal override Goal MakeComparison(string op, Term rhs)
         {
             throw new ArgumentException("Cannot compare bounded terms");
         }
 
-        /// <inheritdoc />
-        public override string ToSourceExpression(Compiler.Compiler compiler)
-        {
-            if (!ReferenceEquals(LowerBound, null))
-            {
-                if (!ReferenceEquals(UpperBound, null))
-                {
-                    return $"{LowerBound.ToSourceExpression(compiler)} <{MaybeEquals(LowerBoundInclusive)} {Variable.ToSourceExpression(compiler)} <{MaybeEquals(UpperBoundInclusive)} {Variable.ToSourceExpression(compiler)} <= {UpperBound.ToSourceExpression(compiler)}";
-                }
-                return $"{Variable.ToSourceExpression(compiler)} >= {LowerBound.ToSourceExpression(compiler)}";
-            }
-            return $"{Variable.ToSourceExpression(compiler)} <= {UpperBound!.ToSourceExpression(compiler)}";
-        }
+        /// <summary>
+        /// Always throws.  ToSourceExpression must return C# that evaluates to a term's value, but a bounded variable
+        /// has no value of its own: it is a constraint (variable plus bounds) that is only meaningful as an argument to
+        /// a TablePredicate column, where it is compiled as part of matching the argument against the column, not as
+        /// an expression.  The compiler generates that code from the bounds recorded in the argument's
+        /// MatchOperation (see Compiler.CompileMatch and TableCallBoundedWithBPlusTreeIndex.Compile), so it never
+        /// needs this.  Any call to this means a bounded variable ended up somewhere a value was expected, which is a
+        /// bug, so we fail loudly rather than emit plausible-looking code.  This parallels MakeEvaluator, which
+        /// throws for the same reason in the interpreter.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Always</exception>
+        public override string ToSourceExpression(Compiler.Compiler compiler) =>
+            throw new InvalidOperationException(
+                $"Bounded variable {Variable.Name} has no value to compile; it may only be used as an argument to a column of a TablePredicate");
 
         internal override Func<T> MakeEvaluator(GoalAnalyzer ga)
         {

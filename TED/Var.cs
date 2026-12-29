@@ -147,12 +147,32 @@ namespace TED
         /// </summary>
         public static BoundedVariable<T> operator >=(Var<T> v, UnboundedTerm<T> bound) => new(v, bound, true, null, true);
 
+        /// <summary>
+        /// Make a bounded variable that represents the constraint that this variable lies in the open interval
+        /// (lower, upper), i.e. lower &lt; this &lt; upper.  Equivalent to (this &gt; lower) &lt; upper.
+        /// When used as an argument to a column with an ordered index, only rows in the range are enumerated.
+        /// </summary>
         public BoundedVariable<T> InOpen(UnboundedTerm<T> lower, UnboundedTerm<T> upper) =>
             new(this, lower, false, upper, false);
+        /// <summary>
+        /// Make a bounded variable that represents the constraint that this variable lies in the closed interval
+        /// [lower, upper], i.e. lower &lt;= this &lt;= upper.  Equivalent to (this &gt;= lower) &lt;= upper.
+        /// When used as an argument to a column with an ordered index, only rows in the range are enumerated.
+        /// </summary>
         public BoundedVariable<T> InClosed(UnboundedTerm<T> lower, UnboundedTerm<T> upper) =>
             new(this, lower, true, upper, true);
+        /// <summary>
+        /// Make a bounded variable that represents the constraint that this variable lies in the half-open interval
+        /// (lower, upper], i.e. lower &lt; this &lt;= upper.  Equivalent to (this &gt; lower) &lt;= upper.
+        /// When used as an argument to a column with an ordered index, only rows in the range are enumerated.
+        /// </summary>
         public BoundedVariable<T> InOpenClosed(UnboundedTerm<T> lower, UnboundedTerm<T> upper) =>
             new(this, lower, false, upper, true);
+        /// <summary>
+        /// Make a bounded variable that represents the constraint that this variable lies in the half-open interval
+        /// [lower, upper), i.e. lower &lt;= this &lt; upper.  Equivalent to (this &gt;= lower) &lt; upper.
+        /// When used as an argument to a column with an ordered index, only rows in the range are enumerated.
+        /// </summary>
         public BoundedVariable<T> InClosedOpen(UnboundedTerm<T> lower, UnboundedTerm<T> upper) =>
             new(this, lower, true, upper, false);
     }

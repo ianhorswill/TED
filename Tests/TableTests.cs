@@ -447,5 +447,134 @@ namespace Tests
             // It adds the new 4 at the end of the table rather than recycling the deleted row.
             Assert.AreEqual(10u, k.RowWithKey(4));
         }
+
+        [TestMethod]
+        public void DeletableTableGrowsRepeatedly()
+        {
+            // A deletable table grows by compacting into a larger array.  The RowDeleted flags are parallel to the
+            // data, so they have to grow too, or the next compaction reads past their end.
+            var t = new Table<int> { Deletable = true };
+            var expected = new List<int>();
+            for (var i = 0; i < 1000; i++)
+            {
+                t.Add(i);
+                expected.Add(i);
+                // Delete some rows along the way so later growth also has deleted rows to compact away.
+                if (i % 7 == 6)
+                {
+                    var victim = expected[expected.Count / 2];
+                    t.DeleteRow(RowNumberOf(t, victim));
+                    expected.Remove(victim);
+                }
+            }
+            CollectionAssert.AreEqual(expected, t.ToArray());
+        }
+
+        /// <summary>Row number of the live row of <paramref name="t"/> holding <paramref name="value"/>.</summary>
+        private static uint RowNumberOf(Table<int> t, int value)
+        {
+            for (var row = 0u; row < t.Length; row++)
+                if (!t.RowDeleted![row] && t.Data[row] == value)
+                    return row;
+            throw new InvalidOperationException($"{value} not found");
+        }
+
+        [TestMethod]
+        public void ManyDeletionsKeepKeyIndexConsistent()
+        {
+            // Deleting a quarter of a table's capacity compacts it and rebuilds its indices, and a key index also
+            // rebuilds itself once it has accumulated enough deletion markers.  Both rebuilds have to start from an
+            // empty index, and the key index's deletion count has to be reset, or rebuilding repeats forever.
+            var t = new Table<int>();
+            var k = new KeyIndex<int, int>(null!, t, [0], (in x) => x);
+            t.AddIndex(k);
+            t.Deletable = true;
+            const int n = 200;
+            for (var i = 0; i < n; i++)
+                t.Add(i);
+
+            var present = new HashSet<int>(Enumerable.Range(0, n));
+            // Delete all the odd numbers, then every number divisible by 4.
+            foreach (var victim in Enumerable.Range(0, n).Where(i => i % 2 == 1).Concat(Enumerable.Range(0, n).Where(i => i % 4 == 0)))
+            {
+                t.DeleteRow(k.RowWithKey(victim));
+                present.Remove(victim);
+                for (var i = 0; i < n; i++)
+                {
+                    var row = k.RowWithKey(i);
+                    if (present.Contains(i))
+                        Assert.AreEqual(i, t.Data[row], $"key {i} maps to wrong row after deleting {victim}");
+                    else
+                        Assert.AreEqual(Table.NoRow, row, $"deleted key {i} still found after deleting {victim}");
+                }
+            }
+            CollectionAssert.AreEquivalent(present.ToArray(), t.ToArray());
+        }
+
+        [TestMethod]
+        public void KeyIndexSurvivesDeleteAddChurn()
+        {
+            // Steady-state churn: delete the oldest row and add a new one, many times over.  The key index's count of
+            // deletion markers accumulates across compactions until the index decides to rebuild itself; that
+            // rebuild has to reset the count, or each Add it makes triggers another rebuild, without end.
+            var t = new Table<int>();
+            var k = new KeyIndex<int, int>(null!, t, [0], (in x) => x);
+            t.AddIndex(k);
+            t.Deletable = true;
+            const int live = 100;
+            for (var i = 0; i < live; i++)
+                t.Add(i);
+
+            for (var i = live; i < 20 * live; i++)
+            {
+                t.DeleteRow(k.RowWithKey(i - live));
+                t.Add(i);
+            }
+
+            var expected = Enumerable.Range(19 * live, live).ToArray();
+            CollectionAssert.AreEquivalent(expected, t.ToArray());
+            foreach (var key in expected)
+                Assert.AreEqual(key, t.Data[k.RowWithKey(key)]);
+            Assert.AreEqual(Table.NoRow, k.RowWithKey(0));
+        }
+
+        [TestMethod]
+        public void RebuildingRepeatedlyKeepsIndicesConsistent()
+        {
+            // Compiled rule code rebuilds a table each time it runs: BeginRebuild, add rows without indexing them,
+            // then EndRebuild reindexes everything.  The indices still hold the previous rebuild's rows at that
+            // point, so reindexing has to start by clearing them.
+            var a = (Var<int>)"a";
+            var b = (Var<int>)"b";
+            var c = (Var<int>)"c";
+            var p = new TablePredicate<int, int, int>(nameof(RebuildingRepeatedlyKeepsIndicesConsistent), a.Key, b.Indexed, c.Ordered);
+            var t = p._table;
+            var keyIndex = (KeyIndex<(int, int, int), int>)p.IndexFor(a, true)!;
+            var generalIndex = (GeneralIndex<(int, int, int), int>)p.IndexFor(b, false)!;
+            var orderedIndex = (BPlusTreeIndex<(int, int, int), int>)p.IndexFor(c, false)!;
+
+            for (var pass = 0; pass < 4; pass++)
+            {
+                // Different sizes each pass, including ones that make the table grow during the rebuild.
+                var n = new[] { 5, 40, 3, 100 }[pass];
+                t.BeginRebuild();
+                for (var i = 0; i < n; i++)
+                    t.RebuildRowNonUnique((i, i % 3, n - i));
+                t.EndRebuild();
+
+                Assert.AreEqual((uint)n, p.Length);
+                for (var i = 0; i < n; i++)
+                    Assert.AreEqual(i, t.Data[keyIndex.RowWithKey(i)].Item1);
+                for (var v = 0; v < 3; v++)
+                {
+                    var value = v;
+                    Assert.AreEqual(Enumerable.Range(0, n).Count(i => i % 3 == value), generalIndex.RowsMatching(value).Count(),
+                        $"pass {pass}, b = {value}");
+                }
+                orderedIndex.Tree.Validate();
+                CollectionAssert.AreEqual(Enumerable.Range(1, n).ToArray(),
+                    orderedIndex.Tree.Select(row => t.Data[row].Item3).ToArray(), $"pass {pass}");
+            }
+        }
     }
 }

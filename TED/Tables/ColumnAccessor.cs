@@ -25,11 +25,15 @@ namespace TED.Tables
         private readonly KeyIndex<TRow, TKey> keyIndex;
         private readonly Table.Projection<TRow,TColumn> projection;
 
-        private readonly GeneralIndex<TRow, TColumn>? columnIndex;
+        /// <summary>
+        /// Non-key index on the column being accessed, if any (a GeneralIndex or a BPlusTreeIndex).  It must be
+        /// updated whenever the column is written.
+        /// </summary>
+        private readonly TableIndex? columnIndex;
 
         private readonly Table.Mutator<TRow,TColumn> mutator;
 
-        internal ColumnAccessor(Table<TRow> table, KeyIndex<TRow, TKey> keyIndex, Table.Projection<TRow,TColumn> projection, GeneralIndex<TRow, TColumn>? columnIndex, Table.Mutator<TRow,TColumn> mutator)
+        internal ColumnAccessor(Table<TRow> table, KeyIndex<TRow, TKey> keyIndex, Table.Projection<TRow,TColumn> projection, TableIndex? columnIndex, Table.Mutator<TRow,TColumn> mutator)
         {
             this.table = table;
             this.keyIndex = keyIndex;

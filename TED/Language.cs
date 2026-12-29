@@ -7,6 +7,8 @@ using TED.Primitives;
 using TED.Tables;
 using TED.Utilities;
 using Random = TED.Utilities.Random;
+// ReSharper disable UnusedMember.Global
+// ReSharper disable UnusedMember.Global
 
 namespace TED
 {
@@ -20,32 +22,49 @@ namespace TED
         /// Returns the first solution to the argument goals, or if they fail, to a subsequent .Or() expression.
         /// Does not backtrack, so you only get one solution.
         /// </summary>
-        public static ChoiceExpression Choose(params Goal[] firstBranch) => new ChoiceExpression(FirstOf, firstBranch);
+        public static ChoiceExpression Choose(params Goal[] firstBranch) => new(FirstOf, firstBranch);
         /// <summary>
         /// Returns the first solution to the argument goals, or if they fail, to a subsequent .Or() expression.
         /// Allows backtracking, so you can generate multiple solutions.
         /// </summary>
-        public static ChoiceExpression Either(params Goal[] firstBranch) => new ChoiceExpression(Or, firstBranch);
+        public static ChoiceExpression Either(params Goal[] firstBranch) => new(Or, firstBranch);
 
         /// <summary>
         /// Represents the syntax of a Choose().Or() ... expression.  Gets converted to a Goal on demand.
         /// </summary>
         public class ChoiceExpression
         {
+            /// <summary>
+            /// The operator (e.g. FirstOf, Or) being applied
+            /// </summary>
             public readonly IVariadicConnective Operator;
+
+            /// <summary>
+            /// Alternatives of the choice
+            /// </summary>
             public readonly List<Goal[]> Branches = new();
 
+            /// <summary>
+            /// Create a choice expression with the specified operator and first branch of goals
+            /// </summary>
             public ChoiceExpression(IVariadicConnective op, Goal[] firstBranch)
             {
                 Operator = op;
                 Branches.Add(firstBranch);
             }
-
+            
+            /// <summary>
+            /// The choice expression as a goal
+            /// </summary>
             public static implicit operator Goal(ChoiceExpression c)
             {
                 return c.Operator[c.Branches.Select(branch => And[branch]).ToArray()];
             }
 
+            /// <summary>
+            /// Add another alternative
+            /// </summary>
+            // ReSharper disable once MemberHidesStaticFromOuterClass
             public ChoiceExpression Or(params Goal[] nextBranch)
             {
                 Branches.Add(nextBranch);
@@ -88,12 +107,12 @@ namespace TED
         /// <summary>
         /// Predicate that always fails
         /// </summary>
-        public static readonly PrimitiveTest False = new PrimitiveTest("False", () => false);
+        public static readonly PrimitiveTest False = new("False", () => false);
 
         /// <summary>
         /// Predicate that always succeeds
         /// </summary>
-        public static readonly PrimitiveTest True = new PrimitiveTest("True", () => true);
+        public static readonly PrimitiveTest True = new("True", () => true);
 
         /// <summary>
         /// Matches or stores the value of the functional expression to the variable.
@@ -108,9 +127,9 @@ namespace TED
             get
             {
                 var r = Random.MakeRng();
-                return new PrimitiveTest<float>("Prob", (prob) => r.Roll(prob), false)
+                return new PrimitiveTest<float>("Prob", r.Roll, false)
                 {
-                    CustomCompiler = (call, compiler, fail, suffix) =>
+                    CustomCompiler = (call, compiler, fail, _) =>
                     {
                         var rng = compiler.MakeRng();
                         compiler.Indented(
@@ -127,7 +146,7 @@ namespace TED
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static Goal BreakPoint<T>(Term<T> arg) => new PrimitiveTest<T>(nameof(BreakPoint),
-            argValue => {
+            _ => {
                 Debugger.Break();
                 return true;
             })[arg];
@@ -136,7 +155,7 @@ namespace TED
         /// Throws an exception with the specified message.
         /// </summary>
         public static readonly PrimitiveTest<string> ForceException =
-            new PrimitiveTest<string>(nameof(ForceException), ForceExceptionImplementation, false);
+            new(nameof(ForceException), ForceExceptionImplementation, false);
 
         /// <summary>
         /// Internal implementation of the ForceException TED primitive.  Do not call this directly.
@@ -205,12 +224,12 @@ namespace TED
         /// The number of solutions to goal.
         /// </summary>
         public static AggregateFunctionCall<int> Count(Goal g)
-            => new AggregateFunctionCall<int>(g, 1, 0, (a, b) => a + b, (a, b) => $"({a})+({b})");
+            => new(g, 1, 0, (a, b) => a + b, (a, b) => $"({a})+({b})");
 
         /// <summary>
         /// Aggregates value of variable from all the solutions to goal.
         /// </summary>
-        /// <param name="v">Variable that appears int he goal</param>
+        /// <param name="v">Variable that appears in the goal</param>
         /// <param name="g">Goal to find the solutions of</param>
         /// <param name="initialValue">Value to return if g has no solutions</param>
         /// <param name="aggregator">Function mapping the current total and a new value of the variable to a new total</param>
@@ -219,19 +238,19 @@ namespace TED
         // ReSharper disable once UnusedMember.Global
         public static AggregateFunctionCall<T> Aggregate<T>(Var<T> v, Goal g, T initialValue,
             Func<T, T, T> aggregator, Func<string, string, string> compiler)
-            => new AggregateFunctionCall<T>(g, v, initialValue, aggregator, compiler);
+            => new(g, v, initialValue, aggregator, compiler);
 
         /// <summary>
         /// Return the sum of the specified variable from every solution to the goal
         /// </summary>
         public static AggregateFunctionCall<int> SumInt(Var<int> v, Goal g)
-            => new AggregateFunctionCall<int>(g, v, 0, (a, b) => a + b, (a, b) => $"({a})+({b})");
+            => new(g, v, 0, (a, b) => a + b, (a, b) => $"({a})+({b})");
         /// <summary>
         /// Return the sum of the specified variable from every solution to the goal
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static AggregateFunctionCall<float> SumFloat(Var<float> v, Goal g)
-            => new AggregateFunctionCall<float>(g, v, 0, (a, b) => a + b,(a, b) => $"({a})+({b})");
+            => new(g, v, 0, (a, b) => a + b,(a, b) => $"({a})+({b})");
         #endregion
 
         #region Optimization predicates
@@ -525,142 +544,142 @@ namespace TED
         /// The largest of two arguments
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<int, int, int> MaxInt = new Function<int, int, int>("Max", Math.Max) { NameForCompilation = "Math.Max"};
+        public static readonly Function<int, int, int> MaxInt = new("Max", Math.Max) { NameForCompilation = "Math.Max"};
         /// <summary>
         /// The largest of two arguments
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float, float> MaxFloat = new Function<float, float, float>("Max", Math.Max) { NameForCompilation = "Math.Max"};
+        public static readonly Function<float, float, float> MaxFloat = new("Max", Math.Max) { NameForCompilation = "Math.Max"};
         
         /// <summary>
         /// The smaller of two arguments
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<int, int, int> MinInt = new Function<int, int, int>("Min", Math.Min) { NameForCompilation = "Math.Min"};
+        public static readonly Function<int, int, int> MinInt = new("Min", Math.Min) { NameForCompilation = "Math.Min"};
         /// <summary>
         /// The smaller of two arguments
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float, float> MinFloat = new Function<float, float, float>("Min", Math.Min) { NameForCompilation = "Math.Min"};
+        public static readonly Function<float, float, float> MinFloat = new("Min", Math.Min) { NameForCompilation = "Math.Min"};
 
         /// <summary>
         /// The absolute value of a number
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<int, int> AbsInt = new Function<int, int>("Abs", Math.Abs) { NameForCompilation = "Math.Abs"};
+        public static readonly Function<int, int> AbsInt = new("Abs", Math.Abs) { NameForCompilation = "Math.Abs"};
         /// <summary>
         /// The absolute value of a number
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> AbsFloat = new Function<float, float>("Abs", MathF.Abs) { NameForCompilation = "Math.Abs"};
+        public static readonly Function<float, float> AbsFloat = new("Abs", MathF.Abs) { NameForCompilation = "Math.Abs"};
 
         /// <summary>
         /// Sign number (1, 0, or -1) of x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<int, int> SignInt = new Function<int, int>("Sign", Math.Sign) { NameForCompilation = "Math.Sign"};
+        public static readonly Function<int, int> SignInt = new("Sign", Math.Sign) { NameForCompilation = "Math.Sign"};
         /// <summary>
         /// Sign number (1, 0, or -1) of x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, int> SignFloat = new Function<float, int>("Sign", MathF.Sign) { NameForCompilation = "Math.Sign"};
+        public static readonly Function<float, int> SignFloat = new("Sign", MathF.Sign) { NameForCompilation = "Math.Sign"};
 
 
         /// <summary>
         /// The square root of a float
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> Sqrt = new Function<float, float>("Sqrt", MathF.Sqrt) { NameForCompilation = "Math.Sqrt"};
+        public static readonly Function<float, float> Sqrt = new("Sqrt", MathF.Sqrt) { NameForCompilation = "Math.Sqrt"};
 
         /// <summary>
         /// The natural log of a float
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> Log = new Function<float, float>("Log", MathF.Log) { NameForCompilation = "Math.Log" };
+        public static readonly Function<float, float> Log = new("Log", MathF.Log) { NameForCompilation = "Math.Log" };
         
         /// <summary>
         /// e^x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> Exp = new Function<float, float>("Exp", MathF.Exp) { NameForCompilation = "Math.Exp"};
+        public static readonly Function<float, float> Exp = new("Exp", MathF.Exp) { NameForCompilation = "Math.Exp"};
 
         /// <summary>
         /// x^y
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float, float> Pow = new Function<float, float, float>("Pow", MathF.Pow) { NameForCompilation = "Math.Pow"};
+        public static readonly Function<float, float, float> Pow = new("Pow", MathF.Pow) { NameForCompilation = "Math.Pow"};
 
         /// <summary>
         /// Sin x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> Sin = new Function<float, float>("Sin", MathF.Sin) { NameForCompilation = "Math.Sin"};
+        public static readonly Function<float, float> Sin = new("Sin", MathF.Sin) { NameForCompilation = "Math.Sin"};
         
         /// <summary>
         /// Cos x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> Cos = new Function<float, float>("Cos", MathF.Cos) { NameForCompilation = "Math.Cos"};
+        public static readonly Function<float, float> Cos = new("Cos", MathF.Cos) { NameForCompilation = "Math.Cos"};
         
         /// <summary>
         /// Tan x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> Tan = new Function<float, float>("Tan", MathF.Tan) { NameForCompilation = "Math.Tan"};
+        public static readonly Function<float, float> Tan = new("Tan", MathF.Tan) { NameForCompilation = "Math.Tan"};
 
         /// <summary>
         /// Arc Sin x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> Asin = new Function<float, float>("Asin", MathF.Asin) { NameForCompilation = "Math.Asin"};
+        public static readonly Function<float, float> Asin = new("Asin", MathF.Asin) { NameForCompilation = "Math.Asin"};
         
         /// <summary>
         /// Arc Cos x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> ACos = new Function<float, float>("Acos", MathF.Acos) { NameForCompilation = "Math.Acos"};
+        public static readonly Function<float, float> ACos = new("Acos", MathF.Acos) { NameForCompilation = "Math.Acos"};
         
         /// <summary>
         /// Arc Tan x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float> Atan = new Function<float, float>("Atan", MathF.Atan) { NameForCompilation = "Math.Atan"};
+        public static readonly Function<float, float> Atan = new("Atan", MathF.Atan) { NameForCompilation = "Math.Atan"};
         
         /// <summary>
         /// Arc Tan x/y
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, float, float> Atan2 = new Function<float, float, float>("Atan2", MathF.Atan2) { NameForCompilation = "Math.Atan2"};
+        public static readonly Function<float, float, float> Atan2 = new("Atan2", MathF.Atan2) { NameForCompilation = "Math.Atan2"};
 
         /// <summary>
         /// Returns (int)x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, int> Int = new Function<float, int>("Int", x => (int)x) { NameForCompilation = "(int)"};
+        public static readonly Function<float, int> Int = new("Int", x => (int)x) { NameForCompilation = "(int)"};
         
         /// <summary>
         /// Returns (float)x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<int, float> Float = new Function<int, float>("Float", x => x) { NameForCompilation = "(float)"};
+        public static readonly Function<int, float> Float = new("Float", x => x) { NameForCompilation = "(float)"};
 
         /// <summary>
         /// Smallest integer larger than x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, int> Ceiling = new Function<float, int>("Ceiling", x => (int)MathF.Ceiling(x)) { NameForCompilation = "(int)MathF.Ceiling"};
+        public static readonly Function<float, int> Ceiling = new("Ceiling", x => (int)MathF.Ceiling(x)) { NameForCompilation = "(int)MathF.Ceiling"};
         
         /// <summary>
         /// Largest integer less than x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, int> Floor = new Function<float, int>("Floor", x => (int)MathF.Floor(x)) { NameForCompilation = "(int)MathF.Floor"};
+        public static readonly Function<float, int> Floor = new("Floor", x => (int)MathF.Floor(x)) { NameForCompilation = "(int)MathF.Floor"};
         
         /// <summary>
         /// The nearest integer to x
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static readonly Function<float, int> Round = new Function<float, int>("Round", x => (int)MathF.Round(x)) { NameForCompilation = "(int)MathF.Round"};
+        public static readonly Function<float, int> Round = new("Round", x => (int)MathF.Round(x)) { NameForCompilation = "(int)MathF.Round"};
 
 
         #endregion
@@ -703,9 +722,9 @@ namespace TED
         public static Placeholder __ => Placeholder.Singleton;
 
         /// <summary>
-        /// Coerces a C# constant to a Constant Term for times when C#'s type inference isn'term smart enough to figure it out.
+        /// Coerces a C# constant to a Constant Term for times when C#'s type inference isn't smart enough to figure it out.
         /// </summary>
-        public static Constant<T> Constant<T>(T value) => new Constant<T>(value);
+        public static Constant<T> Constant<T>(T value) => new(value);
 
         #region Predicate declaration sugar
         /// <summary>
@@ -730,7 +749,7 @@ namespace TED
         /// <param name="name">Name for the predicate, for debugging purposes</param>
         /// <param name="arg">Variable to be used as the default first argument.</param>
         public static TablePredicate<T1> Predicate<T1>(string name, IColumnSpec<T1> arg) 
-            => new TablePredicate<T1>(name, arg);
+            => new(name, arg);
         
         /// <summary>
         /// Make a new table predicate
@@ -741,7 +760,7 @@ namespace TED
         /// <param name="arg1">Variable to be used as the default first argument.</param>
         /// <param name="arg2">Variable to be used as the default second argument.</param>
         public static TablePredicate<T1,T2> Predicate<T1,T2>(string name, IColumnSpec<T1> arg1, IColumnSpec<T2> arg2) 
-            => new TablePredicate<T1,T2>(name, arg1, arg2);
+            => new(name, arg1, arg2);
         
         /// <summary>
         /// Make a new table predicate
@@ -754,7 +773,7 @@ namespace TED
         /// <param name="arg2">Variable to be used as the default second argument.</param>
         /// <param name="arg3">Variable to be used as the default third argument.</param>
         public static TablePredicate<T1,T2,T3> Predicate<T1,T2,T3>(string name, IColumnSpec<T1> arg1, IColumnSpec<T2> arg2, IColumnSpec<T3> arg3) 
-            => new TablePredicate<T1,T2,T3>(name, arg1, arg2, arg3);
+            => new(name, arg1, arg2, arg3);
         
         /// <summary>
         /// Make a new table predicate
@@ -769,7 +788,7 @@ namespace TED
         /// <param name="arg3">Variable to be used as the default third argument.</param>
         /// <param name="arg4">Variable to be used as the default fourth argument.</param>
         public static TablePredicate<T1,T2,T3,T4> Predicate<T1,T2,T3,T4>(string name, IColumnSpec<T1> arg1, IColumnSpec<T2> arg2, IColumnSpec<T3> arg3, IColumnSpec<T4> arg4) 
-            => new TablePredicate<T1,T2,T3,T4>(name, arg1, arg2, arg3, arg4);
+            => new(name, arg1, arg2, arg3, arg4);
         
         /// <summary>
         /// Make a new table predicate
@@ -786,7 +805,7 @@ namespace TED
         /// <param name="arg4">Variable to be used as the default fourth argument.</param>
         /// <param name="arg5">Variable to be used as the default fifth argument.</param>
         public static TablePredicate<T1,T2,T3,T4,T5> Predicate<T1,T2,T3,T4,T5>(string name, IColumnSpec<T1> arg1, IColumnSpec<T2> arg2, IColumnSpec<T3> arg3, IColumnSpec<T4> arg4, IColumnSpec<T5> arg5) 
-            => new TablePredicate<T1,T2,T3,T4,T5>(name, arg1, arg2, arg3, arg4, arg5);
+            => new(name, arg1, arg2, arg3, arg4, arg5);
         
         /// <summary>
         /// Make a new table predicate
@@ -805,7 +824,7 @@ namespace TED
         /// <param name="arg5">Variable to be used as the default fifth argument.</param>
         /// <param name="arg6">Variable to be used as the default sixth argument.</param>
         public static TablePredicate<T1,T2,T3,T4,T5,T6> Predicate<T1,T2,T3,T4,T5,T6>(string name, IColumnSpec<T1> arg1, IColumnSpec<T2> arg2, IColumnSpec<T3> arg3, IColumnSpec<T4> arg4, IColumnSpec<T5> arg5, IColumnSpec<T6> arg6) 
-            => new TablePredicate<T1,T2,T3,T4,T5,T6>(name, arg1, arg2, arg3, arg4, arg5,arg6);
+            => new(name, arg1, arg2, arg3, arg4, arg5,arg6);
 
         /// <summary>
         /// Make a new table predicate
@@ -826,7 +845,7 @@ namespace TED
         /// <param name="arg6">Variable to be used as the default sixth argument.</param>
         /// <param name="arg7">Variable to be used as the default seventh argument.</param>
         public static TablePredicate<T1, T2, T3, T4, T5, T6, T7> Predicate<T1, T2, T3, T4, T5, T6, T7>(string name, IColumnSpec<T1> arg1, IColumnSpec<T2> arg2, IColumnSpec<T3> arg3, IColumnSpec<T4> arg4, IColumnSpec<T5> arg5, IColumnSpec<T6> arg6, IColumnSpec<T7> arg7)
-            => new TablePredicate<T1, T2, T3, T4, T5, T6, T7>(name, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+            => new(name, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
 
         /// <summary>
         /// Make a new table predicate
@@ -849,7 +868,7 @@ namespace TED
         /// <param name="arg7">Variable to be used as the default seventh argument.</param>
         /// <param name="arg8">Variable to be used as the default seventh argument.</param>
         public static TablePredicate<T1, T2, T3, T4, T5, T6, T7, T8> Predicate<T1, T2, T3, T4, T5, T6, T7, T8>(string name, IColumnSpec<T1> arg1, IColumnSpec<T2> arg2, IColumnSpec<T3> arg3, IColumnSpec<T4> arg4, IColumnSpec<T5> arg5, IColumnSpec<T6> arg6, IColumnSpec<T7> arg7, IColumnSpec<T8> arg8)
-            => new TablePredicate<T1, T2, T3, T4, T5, T6, T7, T8>(name, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+            => new(name, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
 
         /// <summary>
         /// Make a new TablePredicate from a row generator, and pre-populate it with rows from the generator.
@@ -1295,7 +1314,7 @@ namespace TED
         /// </summary>
         /// <param name="name">Name of the predicate, for debugging purposes</param>
         /// <param name="arg1">Argument to the predicate</param>
-        public static Definition<T1> Definition<T1>(string name, Var<T1> arg1) => new Definition<T1>(name, arg1);
+        public static Definition<T1> Definition<T1>(string name, Var<T1> arg1) => new(name, arg1);
 
         /// <summary>
         /// Creates a predicate that is true whenever the goals of the IfAndOnlyIf clause are true.
@@ -1304,7 +1323,7 @@ namespace TED
         /// <param name="name">Name of the predicate, for debugging purposes</param>
         /// <param name="arg1">First argument to the predicate</param>
         /// <param name="arg2">Second argument to the predicate</param>
-        public static Definition<T1,T2> Definition<T1,T2>(string name, Var<T1> arg1, Var<T2> arg2) => new Definition<T1,T2>(name, arg1, arg2);
+        public static Definition<T1,T2> Definition<T1,T2>(string name, Var<T1> arg1, Var<T2> arg2) => new(name, arg1, arg2);
         /// <summary>
         /// Creates a predicate that is true whenever the goals of the IfAndOnlyIf clause are true.
         /// Definitions are not computed as tables; they're replaced with the bodies of their IfAndOnlyIf clauses whenever they're called.
@@ -1314,7 +1333,7 @@ namespace TED
         /// <param name="arg2">Second argument to the predicate</param>
         /// <param name="arg3">Third argument to the predicate</param>
         // ReSharper disable once UnusedMember.Global
-        public static Definition<T1,T2,T3> Definition<T1,T2,T3>(string name, Var<T1> arg1, Var<T2> arg2, Var<T3> arg3) => new Definition<T1,T2,T3>(name, arg1, arg2, arg3);
+        public static Definition<T1,T2,T3> Definition<T1,T2,T3>(string name, Var<T1> arg1, Var<T2> arg2, Var<T3> arg3) => new(name, arg1, arg2, arg3);
         /// <summary>
         /// Creates a predicate that is true whenever the goals of the IfAndOnlyIf clause are true.
         /// Definitions are not computed as tables; they're replaced with the bodies of their IfAndOnlyIf clauses whenever they're called.
@@ -1326,7 +1345,7 @@ namespace TED
         /// <param name="arg4">Fourth argument to the predicate</param>
         // ReSharper disable once UnusedMember.Global
         public static Definition<T1,T2,T3,T4> Definition<T1,T2,T3,T4>(string name, Var<T1> arg1, Var<T2> arg2, Var<T3> arg3, Var<T4> arg4) 
-            => new Definition<T1,T2,T3,T4>(name, arg1, arg2, arg3, arg4);
+            => new(name, arg1, arg2, arg3, arg4);
         /// <summary>
         /// Creates a predicate that is true whenever the goals of the IfAndOnlyIf clause are true.
         /// Definitions are not computed as tables; they're replaced with the bodies of their IfAndOnlyIf clauses whenever they're called.
@@ -1339,7 +1358,7 @@ namespace TED
         /// <param name="arg5">Fifth argument to the predicate</param>
         // ReSharper disable once UnusedMember.Global
         public static Definition<T1,T2,T3,T4,T5> Definition<T1,T2,T3,T4,T5>(string name, Var<T1> arg1, Var<T2> arg2, Var<T3> arg3, Var<T4> arg4, Var<T5> arg5) 
-            => new Definition<T1,T2,T3,T4,T5>(name, arg1, arg2, arg3, arg4, arg5);
+            => new(name, arg1, arg2, arg3, arg4, arg5);
         /// <summary>
         /// Creates a predicate that is true whenever the goals of the IfAndOnlyIf clause are true.
         /// Definitions are not computed as tables; they're replaced with the bodies of their IfAndOnlyIf clauses whenever they're called.
@@ -1353,7 +1372,7 @@ namespace TED
         /// <param name="arg6">Sixth argument to the predicate</param>
         // ReSharper disable once UnusedMember.Global
         public static Definition<T1,T2,T3,T4,T5,T6> Definition<T1,T2,T3,T4,T5,T6>(string name, Var<T1> arg1, Var<T2> arg2, Var<T3> arg3, Var<T4> arg4, Var<T5> arg5, Var<T6> arg6) 
-            => new Definition<T1,T2,T3,T4,T5,T6>(name, arg1, arg2, arg3, arg4, arg5, arg6);
+            => new(name, arg1, arg2, arg3, arg4, arg5, arg6);
         #endregion
 
         private static Func<T> BuildSafeMemberAccess<T>(object target, string property) => 
@@ -1368,29 +1387,29 @@ namespace TED
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static PrimitiveTest TestMember(object type, string property, bool isPure = true) => 
-            new PrimitiveTest(property, BuildSafeMemberAccess<bool>(type, property), isPure);
+            new(property, BuildSafeMemberAccess<bool>(type, property), isPure);
 
         /// <summary>
         /// Makes a PrimitiveTest with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest TestMethod(Func<bool> fn, bool isPure = true) => new PrimitiveTest(fn.Method.Name, fn, isPure);
+        public static PrimitiveTest TestMethod(Func<bool> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         /// <summary>
         /// Makes a PrimitiveTest with the given name
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest Test(string name, Func<bool> fn, bool isPure = true) => new PrimitiveTest(name, fn, isPure);
+        public static PrimitiveTest Test(string name, Func<bool> fn, bool isPure = true) => new(name, fn, isPure);
 
         /// <summary>
         /// Makes a PrimitiveTest with the same name as the System.Predicate being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest<TIn> TestMethod<TIn>(Func<TIn, bool> fn, bool isPure = true) => new PrimitiveTest<TIn>(fn.Method.Name, fn, isPure);
+        public static PrimitiveTest<TIn> TestMethod<TIn>(Func<TIn, bool> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         /// <summary>
         /// Makes a PrimitiveTest with the given name
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest<TIn> Test<TIn>(string name, Func<TIn, bool> fn, bool isPure = true) => new PrimitiveTest<TIn>(name, fn, isPure);
+        public static PrimitiveTest<TIn> Test<TIn>(string name, Func<TIn, bool> fn, bool isPure = true) => new(name, fn, isPure);
          
 
         //public static PrimitiveTest<TIn> TestMethod<TIn>(Func<TIn, bool> fn) => new PrimitiveTest<TIn>(fn.Method.Name, fn);
@@ -1401,85 +1420,85 @@ namespace TED
         /// Makes a PrimitiveTest with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest<TIn1, TIn2> TestMethod<TIn1, TIn2>(Func<TIn1, TIn2, bool> fn, bool isPure = true) => new PrimitiveTest<TIn1, TIn2>(fn.Method.Name, fn, isPure);
+        public static PrimitiveTest<TIn1, TIn2> TestMethod<TIn1, TIn2>(Func<TIn1, TIn2, bool> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         /// <summary>
         /// Makes a PrimitiveTest with the given name
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static PrimitiveTest<TIn1, TIn2> Test<TIn1, TIn2>(string name, Func<TIn1, TIn2, bool> fn, bool isPure = true)
-            => new PrimitiveTest<TIn1, TIn2>(name, fn, isPure);
+            => new(name, fn, isPure);
 
         /// <summary>
         /// Makes a PrimitiveTest with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest<TIn1, TIn2, TIn3> TestMethod<TIn1, TIn2, TIn3>(Func<TIn1, TIn2, TIn3, bool> fn, bool isPure = true) => new PrimitiveTest<TIn1, TIn2, TIn3>(fn.Method.Name, fn, isPure);
+        public static PrimitiveTest<TIn1, TIn2, TIn3> TestMethod<TIn1, TIn2, TIn3>(Func<TIn1, TIn2, TIn3, bool> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         /// <summary>
         /// Makes a PrimitiveTest with the given name
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static PrimitiveTest<TIn1, TIn2, TIn3> Test<TIn1, TIn2, TIn3>(string name, Func<TIn1, TIn2, TIn3, bool> fn, bool isPure = true)
-            => new PrimitiveTest<TIn1, TIn2, TIn3>(name, fn, isPure);
+            => new(name, fn, isPure);
 
         /// <summary>
         /// Makes a PrimitiveTest with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4> TestMethod<TIn1, TIn2, TIn3, TIn4>(Func<TIn1, TIn2, TIn3, TIn4, bool> fn, bool isPure = true) => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4>(fn.Method.Name, fn, isPure);
+        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4> TestMethod<TIn1, TIn2, TIn3, TIn4>(Func<TIn1, TIn2, TIn3, TIn4, bool> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         /// <summary>
         /// Makes a PrimitiveTest with the given name
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4> Test<TIn1, TIn2, TIn3, TIn4>(string name, Func<TIn1, TIn2, TIn3, TIn4, bool> fn, bool isPure = true)
-            => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4>(name, fn, isPure);
+            => new(name, fn, isPure);
 
         /// <summary>
         /// Makes a PrimitiveTest with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5> TestMethod<TIn1, TIn2, TIn3, TIn4, TIn5>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, bool> fn, bool isPure = true) => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5>(fn.Method.Name, fn, isPure);
+        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5> TestMethod<TIn1, TIn2, TIn3, TIn4, TIn5>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, bool> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         /// <summary>
         /// Makes a PrimitiveTest with the given name
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5> Test<TIn1, TIn2, TIn3, TIn4, TIn5>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, bool> fn, bool isPure = true)
-            => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5>(name, fn, isPure);
+            => new(name, fn, isPure);
 
         /// <summary>
         /// Makes a PrimitiveTest with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6> TestMethod<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, bool> fn, bool isPure = true) => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6>(fn.Method.Name, fn, isPure);
+        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6> TestMethod<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, bool> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         /// <summary>
         /// Makes a PrimitiveTest with the given name
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6> Test<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, bool> fn, bool isPure = true)
-            => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6>(name, fn, isPure);
+            => new(name, fn, isPure);
 
         /// <summary>
         /// Makes a PrimitiveTest with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7> TestMethod<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, bool> fn, bool isPure = true) => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7>(fn.Method.Name, fn, isPure);
+        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7> TestMethod<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, bool> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         /// <summary>
         /// Makes a PrimitiveTest with the given name
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7> Test<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, bool> fn, bool isPure = true)
-            => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7>(name, fn, isPure);
+            => new(name, fn, isPure);
 
         /// <summary>
         /// Makes a PrimitiveTest with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8> TestMethod<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8, bool> fn, bool isPure = true) => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8>(fn.Method.Name, fn, isPure);
+        public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8> TestMethod<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8, bool> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         /// <summary>
         /// Makes a PrimitiveTest with the given name
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8> Test<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8, bool> fn, bool isPure = true)
-            => new PrimitiveTest<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TIn8>(name, fn, isPure);
+            => new(name, fn, isPure);
         #endregion
 
         #region Function declaration sugar
@@ -1488,14 +1507,14 @@ namespace TED
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static Function<T> Member<T>(object type, string property, bool isPure = true) =>
-            new Function<T>(property, BuildSafeMemberAccess<T>(type, property), isPure);
+            new(property, BuildSafeMemberAccess<T>(type, property), isPure);
         /// <summary>
         /// Makes a Function where the Func T is built from a property on the given type and the name
         /// of the function is of the form: prependProperty
         /// </summary>
         // ReSharper disable once UnusedMember.Global
         public static Function<T> Member<T>(object type, string property, string prepend, bool isPure = true) =>
-            new Function<T>($"{prepend}{property}", BuildSafeMemberAccess<T>(type, property), isPure);
+            new($"{prepend}{property}", BuildSafeMemberAccess<T>(type, property), isPure);
 
         /// <summary>
         /// Makes a function that can be placed in functional expressions
@@ -1504,12 +1523,12 @@ namespace TED
         /// <param name="fn">C# code implementing the function</param>
         /// <param name="isPure">True (default) if this function has no state or side effects</param>
         // ReSharper disable once UnusedMember.Global
-        public static Function<T> Function<T>(string name, Func<T> fn, bool isPure = true) => new Function<T>(name, fn, isPure);
+        public static Function<T> Function<T>(string name, Func<T> fn, bool isPure = true) => new(name, fn, isPure);
         /// <summary>
         /// Makes a Function with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TOut> Method<TOut>(Func<TOut> fn, bool isPure = true) => new Function<TOut>(fn.Method.Name, fn, isPure);
+        public static Function<TOut> Method<TOut>(Func<TOut> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
 
         /// <summary>
         /// Makes a function that can be placed in functional expressions
@@ -1517,12 +1536,12 @@ namespace TED
         /// <param name="name">Name, for debugging purposes</param>
         /// <param name="fn">C# code implementing the function</param>
         /// <param name="isPure">True (default) if this function has no state or side effects</param>
-        public static Function<TIn, TOut> Function<TIn, TOut>(string name, Func<TIn, TOut> fn, bool isPure = true) => new Function<TIn, TOut>(name, fn, isPure);
+        public static Function<TIn, TOut> Function<TIn, TOut>(string name, Func<TIn, TOut> fn, bool isPure = true) => new(name, fn, isPure);
         /// <summary>
         /// Makes a Function with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn, TOut> Method<TIn, TOut>(Func<TIn, TOut> fn, bool isPure = true) => new Function<TIn, TOut>(fn.Method.Name, fn, isPure);
+        public static Function<TIn, TOut> Method<TIn, TOut>(Func<TIn, TOut> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
 
         /// <summary>
         /// Makes a function that can be placed in functional expressions
@@ -1531,12 +1550,12 @@ namespace TED
         /// <param name="fn">C# code implementing the function</param>
         /// <param name="isPure">True (default) if this function has no state or side effects</param>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TOut> Function<TIn1, TIn2, TOut>(string name, Func<TIn1, TIn2, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TOut>(name, fn, isPure);
+        public static Function<TIn1, TIn2, TOut> Function<TIn1, TIn2, TOut>(string name, Func<TIn1, TIn2, TOut> fn, bool isPure = true) => new(name, fn, isPure);
         /// <summary>
         /// Makes a Function with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TOut> Method<TIn1, TIn2, TOut>(Func<TIn1, TIn2, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TOut>(fn.Method.Name, fn, isPure);
+        public static Function<TIn1, TIn2, TOut> Method<TIn1, TIn2, TOut>(Func<TIn1, TIn2, TOut> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         
         /// <summary>
         /// Makes a function that can be placed in functional expressions
@@ -1545,12 +1564,12 @@ namespace TED
         /// <param name="fn">C# code implementing the function</param>
         /// <param name="isPure">True (default) if this function has no state or side effects</param>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TOut> Function<TIn1, TIn2, TIn3, TOut>(string name, Func<TIn1, TIn2, TIn3, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TOut>(name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TOut> Function<TIn1, TIn2, TIn3, TOut>(string name, Func<TIn1, TIn2, TIn3, TOut> fn, bool isPure = true) => new(name, fn, isPure);
         /// <summary>
         /// Makes a Function with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TOut> Method<TIn1, TIn2, TIn3, TOut>(Func<TIn1, TIn2, TIn3, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TOut>(fn.Method.Name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TOut> Method<TIn1, TIn2, TIn3, TOut>(Func<TIn1, TIn2, TIn3, TOut> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         
         /// <summary>
         /// Makes a function that can be placed in functional expressions
@@ -1559,12 +1578,12 @@ namespace TED
         /// <param name="fn">C# code implementing the function</param>
         /// <param name="isPure">True (default) if this function has no state or side effects</param>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TIn4, TOut> Function<TIn1, TIn2, TIn3, TIn4, TOut>(string name, Func<TIn1, TIn2, TIn3, TIn4, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TIn4, TOut>(name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TIn4, TOut> Function<TIn1, TIn2, TIn3, TIn4, TOut>(string name, Func<TIn1, TIn2, TIn3, TIn4, TOut> fn, bool isPure = true) => new(name, fn, isPure);
         /// <summary>
         /// Makes a Function with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TIn4, TOut> Method<TIn1, TIn2, TIn3, TIn4, TOut>(Func<TIn1, TIn2, TIn3, TIn4, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TIn4, TOut>(fn.Method.Name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TIn4, TOut> Method<TIn1, TIn2, TIn3, TIn4, TOut>(Func<TIn1, TIn2, TIn3, TIn4, TOut> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         
         /// <summary>
         /// Makes a function that can be placed in functional expressions
@@ -1573,12 +1592,12 @@ namespace TED
         /// <param name="fn">C# code implementing the function</param>
         /// <param name="isPure">True (default) if this function has no state or side effects</param>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TOut> Function<TIn1, TIn2, TIn3, TIn4, TIn5, TOut>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TIn4, TIn5, TOut>(name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TOut> Function<TIn1, TIn2, TIn3, TIn4, TIn5, TOut>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, TOut> fn, bool isPure = true) => new(name, fn, isPure);
         /// <summary>
         /// Makes a Function with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TOut> Method<TIn1, TIn2, TIn3, TIn4, TIn5, TOut>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TIn4, TIn5, TOut>(fn.Method.Name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TOut> Method<TIn1, TIn2, TIn3, TIn4, TIn5, TOut>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TOut> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         
         /// <summary>
         /// Makes a function that can be placed in functional expressions
@@ -1587,12 +1606,12 @@ namespace TED
         /// <param name="fn">C# code implementing the function</param>
         /// <param name="isPure">True (default) if this function has no state or side effects</param>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut> Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut>(name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut> Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut> fn, bool isPure = true) => new(name, fn, isPure);
         /// <summary>
         /// Makes a Function with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut> Method<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut>(fn.Method.Name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut> Method<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TOut> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
         
         /// <summary>
         /// Makes a function that can be placed in functional expressions
@@ -1601,12 +1620,12 @@ namespace TED
         /// <param name="fn">C# code implementing the function</param>
         /// <param name="isPure">True (default) if this function has no state or side effects</param>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut> Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut>(name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut> Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut>(string name, Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut> fn, bool isPure = true) => new(name, fn, isPure);
         /// <summary>
         /// Makes a Function with the same name as the Func being passed in
         /// </summary>
         // ReSharper disable once UnusedMember.Global
-        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut> Method<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut> fn, bool isPure = true) => new Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut>(fn.Method.Name, fn, isPure);
+        public static Function<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut> Method<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut>(Func<TIn1, TIn2, TIn3, TIn4, TIn5, TIn6, TIn7, TOut> fn, bool isPure = true) => new(fn.Method.Name, fn, isPure);
 
         #endregion
 
@@ -1634,31 +1653,31 @@ namespace TED
         /// or predicate.Name + Row of name is left null
         /// </summary>
         public static Var<(T1, T2)> RowVariable<T1, T2>(TablePredicate<T1, T2> predicate, string? name = null) => 
-            new Var<(T1, T2)>(name ?? RowName(predicate));
+            new(name ?? RowName(predicate));
         /// <inheritdoc cref="RowVariable{T1,T2}"/>
         public static Var<(T1, T2, T3)> RowVariable<T1, T2, T3>(
             TablePredicate<T1, T2, T3> predicate, string? name = null) => 
-            new Var<(T1, T2, T3)>(name ?? RowName(predicate));
+            new(name ?? RowName(predicate));
         /// <inheritdoc cref="RowVariable{T1,T2}"/>
         public static Var<(T1, T2, T3, T4)> RowVariable<T1, T2, T3, T4>(
             TablePredicate<T1, T2, T3, T4> predicate, string? name = null) => 
-            new Var<(T1, T2, T3, T4)>(name ?? RowName(predicate));
+            new(name ?? RowName(predicate));
         /// <inheritdoc cref="RowVariable{T1,T2}"/>
         public static Var<(T1, T2, T3, T4, T5)> RowVariable<T1, T2, T3, T4, T5>(
             TablePredicate<T1, T2, T3, T4, T5> predicate, string? name = null) => 
-            new Var<(T1, T2, T3, T4, T5)>(name ?? RowName(predicate));
+            new(name ?? RowName(predicate));
         /// <inheritdoc cref="RowVariable{T1,T2}"/>
         public static Var<(T1, T2, T3, T4, T5, T6)> RowVariable<T1, T2, T3, T4, T5, T6>(
             TablePredicate<T1, T2, T3, T4, T5, T6> predicate, string? name = null) => 
-            new Var<(T1, T2, T3, T4, T5, T6)>(name ?? RowName(predicate));
+            new(name ?? RowName(predicate));
         /// <inheritdoc cref="RowVariable{T1,T2}"/>
         public static Var<(T1, T2, T3, T4, T5, T6, T7)> RowVariable<T1, T2, T3, T4, T5, T6, T7>(
             TablePredicate<T1, T2, T3, T4, T5, T6, T7> predicate, string? name = null) => 
-            new Var<(T1, T2, T3, T4, T5, T6, T7)>(name ?? RowName(predicate));
+            new(name ?? RowName(predicate));
         /// <inheritdoc cref="RowVariable{T1,T2}"/>
         public static Var<(T1, T2, T3, T4, T5, T6, T7, T8)> RowVariable<T1, T2, T3, T4, T5, T6, T7, T8>(
             TablePredicate<T1, T2, T3, T4, T5, T6, T7, T8> predicate, string? name = null) => 
-            new Var<(T1, T2, T3, T4, T5, T6, T7, T8)>(name ?? RowName(predicate));
+            new(name ?? RowName(predicate));
         #endregion
 
         #region Item1
@@ -2072,7 +2091,7 @@ namespace TED
             return new TablePredicate<T1, T2>(
                     name, (tab) => { 
                         var table = (Table<(T1,T2)>)tab;
-                        foreach ((var k, var firstRow, var count) in cIndex.KeyInfo) {
+                        foreach (var (k, firstRow, count) in cIndex.KeyInfo) {
                             var row = firstRow;
                             var r = rng.Next() % count;
                             for (var i = 0; i < r; i++) row = cIndex.NextRowWithValue(row);
@@ -2086,7 +2105,7 @@ namespace TED
 
         /// <summary>
         /// Generate a subset of the candidate pairs that maximizes utility without using any T1 or T2 twice.
-        /// Does not guarantee that all T1s or T2s get paired up or that it's a best assignment.
+        /// Does not guarantee that all T1s or T2s get paired up or that it's the best assignment.
         /// </summary>
         /// <param name="name">Name for the table of assignments.</param>
         /// <param name="candidates">Table of candidate pairs and their utility.</param>
@@ -2106,7 +2125,7 @@ namespace TED
                         t1Set.Clear();
                         t2Set.Clear();
                         for (var i = 0; i < candidates.Length; i++) { 
-                            (var i1, var i2, _) = scratch[i];
+                            var (i1, i2, _) = scratch[i];
                             if (t1Set.Contains(i1) || t2Set.Contains(i2)) continue;
                             t1Set.Add(i1);
                             t2Set.Add(i2);
@@ -2120,13 +2139,14 @@ namespace TED
 
         /// <summary>
         /// Generate a subset of the candidate pairs that maximizes utility without using any T1 or T2 twice.
-        /// Does not guarantee that all T1s or T2s get paired up or that it's a best assignment.
+        /// Does not guarantee that all T1s or T2s get paired up or that it's the best assignment.
         /// </summary>
         /// <param name="name">Name for the table of assignments.</param>
         /// <param name="candidates">Table of candidate pairs and their utility.</param>
         /// <typeparam name="T1">Type of the first column of the table</typeparam>
         /// <typeparam name="T2">Type of the second column of the table</typeparam>
         /// <returns>Table of assignments</returns>
+        // ReSharper disable once UnusedMember.Global
         public static TablePredicate<T1, T2> AssignGreedily<T1, T2>(string name, TablePredicate<T1, T2, int> candidates) {
             var scratch = Array.Empty<(T1, T2, int)>();
             var t1Set = new HashSet<T1>();
@@ -2140,7 +2160,7 @@ namespace TED
                         t1Set.Clear();
                         t2Set.Clear();
                         for (var i = 0; i < candidates.Length; i++) {
-                            (var i1, var i2, _) = scratch[i];
+                            var (i1, i2, _) = scratch[i];
                             if (t1Set.Contains(i1) || t2Set.Contains(i2)) continue;
                             t1Set.Add(i1);
                             t2Set.Add(i2);
@@ -2154,7 +2174,7 @@ namespace TED
 
         /// <summary>
         /// Generate a subset of the candidate pairs that maximizes utility without assigning T1s to a given T2 more than
-        /// the capacity for that T2. Does not guarantee that all T1s or T2s get paired up or that it's a best assignment.
+        /// the capacity for that T2. Does not guarantee that all T1s or T2s get paired up or that it's the best assignment.
         /// </summary>
         /// <param name="name">Name for the table of assignments.</param>
         /// <param name="candidates">Table of candidate pairs and their utility.</param>
@@ -2177,14 +2197,13 @@ namespace TED
                         t2Capacity.Clear();
                         var capacityData = capacities.Table.Data;
                         for (var i = 0; i < capacities.Length; i++) { 
-                            (var k, var cap) = capacityData[i];
+                            var (k, cap) = capacityData[i];
                             t2Capacity[k] = cap;
                         }
                         for (var i = 0; i < candidates.Length; i++) {
-                            (var i1, var i2, _) = scratch[i];
+                            var (i1, i2, _) = scratch[i];
                             var cap = t2Capacity[i2];
-                            if (cap <= 0 || t1Set.Contains(i1)) continue;
-                            t1Set.Add(i1);
+                            if (cap <= 0 || !t1Set.Add(i1)) continue;
                             t2Capacity[i2] = cap-1;
                             table.Add((i1, i2));
                         }
@@ -2197,7 +2216,7 @@ namespace TED
 
         /// <summary>
         /// Generate a subset of the candidate pairs that maximizes utility without assigning T1s to a given T2 more than
-        /// the capacity for that T2. Does not guarantee that all T1s or T2s get paired up or that it's a best assignment.
+        /// the capacity for that T2. Does not guarantee that all T1s or T2s get paired up or that it's the best assignment.
         /// </summary>
         /// <param name="name">Name for the table of assignments.</param>
         /// <param name="candidates">Table of candidate pairs and their utility.</param>
@@ -2205,6 +2224,7 @@ namespace TED
         /// <typeparam name="T1">Type of the first column of the table</typeparam>
         /// <typeparam name="T2">Type of the second column of the table</typeparam>
         /// <returns>Table of assignments</returns>
+        // ReSharper disable once UnusedMember.Global
         public static TablePredicate<T1, T2> AssignGreedily<T1, T2>(string name,
             TablePredicate<T1, T2, int> candidates, TablePredicate<T2, int> capacities) {
             var scratch = Array.Empty<(T1, T2, int)>();
@@ -2220,14 +2240,13 @@ namespace TED
                         t2Capacity.Clear();
                         var capacityData = capacities.Table.Data;
                         for (var i = 0; i < capacities.Length; i++) {
-                            (var k, var cap) = capacityData[i];
+                            var (k, cap) = capacityData[i];
                             t2Capacity[k] = cap;
                         }
                         for (var i = 0; i < candidates.Length; i++) {
-                            (var i1, var i2, _) = scratch[i];
+                            var (i1, i2, _) = scratch[i];
                             var cap = t2Capacity[i2];
-                            if (cap <= 0 || t1Set.Contains(i1)) continue;
-                            t1Set.Add(i1);
+                            if (cap <= 0 || !t1Set.Add(i1)) continue;
                             t2Capacity[i2] = cap - 1;
                             table.Add((i1, i2));
                         }
@@ -2255,7 +2274,7 @@ namespace TED
                         if (candidates.Length > 0) Array.Sort(scratch, 0, (int)candidates.Length, CandidateComparer<T,T>.Singleton);
                         t1Set.Clear();
                         for (var i = 0; i < candidates.Length; i++) {
-                            (var i1, var i2, _) = scratch[i];
+                            var (i1, i2, _) = scratch[i];
                             if (t1Set.Contains(i1) || t1Set.Contains(i2)) continue;
                             t1Set.Add(i1);
                             t1Set.Add(i2);
@@ -2274,6 +2293,7 @@ namespace TED
         /// <param name="candidates">Table of candidate pairs.</param>
         /// <typeparam name="T">Type of the first and second column of the table</typeparam>
         /// <returns>Table of assignments</returns>
+        // ReSharper disable once UnusedMember.Global
         public static TablePredicate<T, T> MatchGreedily<T>(string name, TablePredicate<T, T, int> candidates) {
             var scratch = Array.Empty<(T, T, int)>();
             var t1Set = new HashSet<T>();
@@ -2285,7 +2305,7 @@ namespace TED
                         if (candidates.Length > 0) Array.Sort(scratch, 0, (int)candidates.Length, CandidateIntComparer<T, T>.Singleton);
                         t1Set.Clear();
                         for (var i = 0; i < candidates.Length; i++) {
-                            (var i1, var i2, _) = scratch[i];
+                            var (i1, i2, _) = scratch[i];
                             if (t1Set.Contains(i1) || t1Set.Contains(i2)) continue;
                             t1Set.Add(i1);
                             t1Set.Add(i2);
@@ -2304,6 +2324,7 @@ namespace TED
         /// <param name="candidates">Table of candidate pairs.</param>
         /// <typeparam name="T">Type of the first and second column of the table</typeparam>
         /// <returns>Table of assignments</returns>
+        // ReSharper disable once UnusedMember.Global
         public static TablePredicate<T, T> MatchGreedilyAsymmetric<T>(string name, TablePredicate<T, T, float> candidates) {
             var scratch = Array.Empty<(T, T, float)>();
             var t1Set = new HashSet<T>();
@@ -2315,9 +2336,8 @@ namespace TED
                     if (candidates.Length > 0) Array.Sort(scratch, 0, (int)candidates.Length, CandidateComparer<T, T>.Singleton);
                     t1Set.Clear();
                     for (var i = 0; i < candidates.Length; i++) {
-                        (var i1, var i2, _) = scratch[i];
-                        if (t1Set.Contains(i1)) continue;
-                        t1Set.Add(i1);
+                        var (i1, i2, _) = scratch[i];
+                        if (!t1Set.Add(i1)) continue;
                         table.Add((i1, i2));
                     }
                 },
@@ -2332,6 +2352,7 @@ namespace TED
         /// <param name="candidates">Table of candidate pairs.</param>
         /// <typeparam name="T">Type of the first and second column of the table</typeparam>
         /// <returns>Table of assignments</returns>
+        // ReSharper disable once UnusedMember.Global
         public static TablePredicate<T, T> MatchGreedilyAsymmetric<T>(string name, TablePredicate<T, T, int> candidates) {
             var scratch = Array.Empty<(T, T, int)>();
             var t1Set = new HashSet<T>();
@@ -2343,9 +2364,8 @@ namespace TED
                         if (candidates.Length > 0) Array.Sort(scratch, 0, (int)candidates.Length, CandidateIntComparer<T, T>.Singleton);
                         t1Set.Clear();
                         for (var i = 0; i < candidates.Length; i++) {
-                            (var i1, var i2, _) = scratch[i];
-                            if (t1Set.Contains(i1)) continue;
-                            t1Set.Add(i1);
+                            var (i1, i2, _) = scratch[i];
+                            if (!t1Set.Add(i1)) continue;
                             table.Add((i1, i2));
                         }
                     },
@@ -2355,17 +2375,17 @@ namespace TED
         }
 
         private class CandidateComparer<T1, T2> : IComparer<(T1, T2, float)> {
-            public static readonly CandidateComparer<T1,T2> Singleton = new CandidateComparer<T1,T2>();
+            public static readonly CandidateComparer<T1,T2> Singleton = new();
             public int Compare((T1, T2, float) x, (T1, T2, float) y) => -x.Item3.CompareTo(y.Item3);
         }
 
         private class CandidateIntComparer<T1, T2> : IComparer<(T1, T2, int)> {
-            public static readonly CandidateIntComparer<T1, T2> Singleton = new CandidateIntComparer<T1, T2>();
+            public static readonly CandidateIntComparer<T1, T2> Singleton = new();
             public int Compare((T1, T2, int) x, (T1, T2, int) y) => -x.Item3.CompareTo(y.Item3);
         }
 
         /// <summary>
-        /// Returns the a new table predicate holding the transitive closure of the input.
+        /// Returns a new table predicate holding the transitive closure of the input.
         /// This is equivalent to reachability in a graph.  Note that this is not the symmetric transitive
         /// closure; the output is directional.
         /// WARNING: the size of the output is O(n^2).
@@ -2416,7 +2436,7 @@ namespace TED
 
                     void MarkSelf(T value)
                     {
-                        o.Add((value,value));  // Don'term need to check for redundancy because output table is set for unique rows
+                        o.Add((value,value));  // Don't need to check for redundancy because output table is set for unique rows
                     }
                 },
                 (Var<T>)predicate.DefaultVariables[0],
@@ -2427,6 +2447,14 @@ namespace TED
             };
         }
 
+        /// <summary>
+        /// Creates a table mapping each element in the extension of equivalences to a representative of its equivalence class.
+        /// </summary>
+        /// <param name="name">Name for the new predicate</param>
+        /// <param name="equivalences">Relation from which to form equivalence classes</param>
+        /// <param name="element">Variable to use to represent an arbitrary element</param>
+        /// <param name="representative">Variable to use to represent the representative of an equivalence class</param>
+        /// <typeparam name="T">Type of the domain of the equivalence</typeparam>
         public static TablePredicate<T, T> EquivalenceClass<T>(string name, TablePredicate<T, T> equivalences, Var<T> element, Var<T> representative)
         {
             var representatives = new RepInfo<T>[32];
@@ -2466,7 +2494,7 @@ namespace TED
                 j = Find(j);
                 if (i == j)
                     return;
-                // Make sure i has the bigger rank
+                // Ensure i's Rank > j's Rank
                 if (representatives[i].Rank < representatives[j].Rank) 
                     (i, j) = (j, i);
                 representatives[j].SetRepresentative(i);
@@ -2482,6 +2510,7 @@ namespace TED
                     itemCount = 0;
 
                     var count = equivalences.Length;
+                    // ReSharper disable once IdentifierTypo
                     var equivs = equivalences.Table.Data;
 
                     // Build the union-find data structure
@@ -2561,14 +2590,19 @@ namespace TED
         #endregion
 
         #region Gensym
-        private static Dictionary<string, int> gensymCounters = new Dictionary<string, int>();
+        private static readonly Dictionary<string, int> GensymCounters = new();
 
+        /// <summary>
+        /// Generates a unique symbol based on a given name.
+        /// </summary>
+        /// <param name="name">Prefix for the name</param>
+        /// <returns>Unique name</returns>
         public static string Gensym(string name = "gensym")
         {
             var uid = 0;
-            if (gensymCounters.TryGetValue(name, out var counter))
+            if (GensymCounters.TryGetValue(name, out var counter))
                 uid = counter + 1;
-            gensymCounters[name] = uid;
+            GensymCounters[name] = uid;
             return $"{name}{uid}";
         }
         #endregion

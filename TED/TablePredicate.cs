@@ -782,7 +782,7 @@ namespace TED {
             return new ColumnAccessor<TRow, TColumn, TKey>(table,
                 (KeyIndex<TRow,TKey>)keyIndex,
                 (Projection<TRow, TColumn>)Projection(columnNumber),
-                (GeneralIndex<TRow,TColumn>)columnIndex!,
+                columnIndex,
                 (Mutator<TRow, TColumn>)Mutator(columnNumber));
         }
 
@@ -795,7 +795,7 @@ namespace TED {
             return new ColumnAccessor<TRow, TColumn, (TKey1, TKey2)>(table,
                 (KeyIndex<TRow,(TKey1,TKey2)>)keyIndex,
                 (Projection<TRow, TColumn>)Projection(columnNumber),
-                (GeneralIndex<TRow,TColumn>)columnIndex!,
+                columnIndex,
                 (Mutator<TRow, TColumn>)Mutator(columnNumber));
         }
 
@@ -1007,6 +1007,8 @@ namespace TED {
 
         internal abstract Call MakeIndexCall<TKey>(TableIndex index, IPattern pattern, ValueCell<TKey> cell);
         internal abstract Call MakeIndexCall<TKey1, TKey2>(TableIndex index, IPattern pattern, ValueCell<TKey1> cell1, ValueCell<TKey2> cell2);
+
+        internal abstract Call MakeBoundedIndexCall<TKey>(TableIndex index, IPattern pattern, ValueCell<TKey> cell);
 
         /// <summary>
         /// Returns a delegate that will test a RowTest delegate for this table that tests whether the specified column has the specified value.
@@ -1322,7 +1324,12 @@ namespace TED {
 
         internal override Call MakeIndexCall<TKey1, TKey2>(TableIndex index, IPattern pattern, ValueCell<TKey1> cell1, ValueCell<TKey2> cell2)
         {
-            throw new NotImplementedException("Key index call to single-column table");
+            throw new NotImplementedException("Index call to single-column table");
+        }
+
+        internal override Call MakeBoundedIndexCall<TKey1>(TableIndex index, IPattern pattern, ValueCell<TKey1> cell1)
+        {
+            throw new NotImplementedException("Index call to single-column table");
         }
 
         /// <inheritdoc />
@@ -1703,6 +1710,17 @@ namespace TED {
             throw new NotImplementedException("double-column index call to two-column table");
         }
 
+        internal override Call MakeBoundedIndexCall<TKey>(TableIndex index, IPattern pattern, ValueCell<TKey> cell)
+            => index switch
+            {
+                BPlusTreeIndex<(T1, T2), TKey> oi =>
+                    new TableCallBoundedWithBPlusTreeIndex<TKey, T1, T2>(this,
+                        (Pattern<T1, T2>)pattern,
+                        oi,
+                        cell),
+                _ => throw new ArgumentException("Unknown index type for bounded call")
+            };
+
         /// <inheritdoc />
         public override Func<uint, TColumn> ColumnValueFromRowNumber<TColumn>(Var<TColumn> column) {
             var columnNumber = ColumnPositionOfDefaultVariable(column);
@@ -1894,6 +1912,17 @@ namespace TED {
                         gi,
                         cell1, cell2),
                 _ => throw new ArgumentException("Unknown index type")
+            };
+
+        internal override Call MakeBoundedIndexCall<TKey>(TableIndex index, IPattern pattern, ValueCell<TKey> cell)
+            => index switch
+            {
+                BPlusTreeIndex<(T1, T2, T3), TKey> oi =>
+                    new TableCallBoundedWithBPlusTreeIndex<TKey, T1, T2, T3>(this,
+                        (Pattern<T1, T2, T3>)pattern,
+                        oi,
+                        cell),
+                _ => throw new ArgumentException("Unknown index type for bounded call")
             };
 
         /// <summary>
@@ -2386,6 +2415,17 @@ namespace TED {
                         gi,
                         cell1, cell2),
                 _ => throw new ArgumentException("Unknown index type")
+            };
+
+        internal override Call MakeBoundedIndexCall<TKey>(TableIndex index, IPattern pattern, ValueCell<TKey> cell)
+            => index switch
+            {
+                BPlusTreeIndex<(T1, T2, T3, T4), TKey> oi =>
+                    new TableCallBoundedWithBPlusTreeIndex<TKey, T1, T2, T3, T4>(this,
+                        (Pattern<T1, T2, T3, T4>)pattern,
+                        oi,
+                        cell),
+                _ => throw new ArgumentException("Unknown index type for bounded call")
             };
 
         /// <summary>
@@ -2911,6 +2951,17 @@ namespace TED {
                         gi,
                         cell1, cell2),
                 _ => throw new ArgumentException("Unknown index type")
+            };
+
+        internal override Call MakeBoundedIndexCall<TKey>(TableIndex index, IPattern pattern, ValueCell<TKey> cell)
+            => index switch
+            {
+                BPlusTreeIndex<(T1, T2, T3, T4, T5), TKey> oi =>
+                    new TableCallBoundedWithBPlusTreeIndex<TKey, T1, T2, T3, T4, T5>(this,
+                        (Pattern<T1, T2, T3, T4, T5>)pattern,
+                        oi,
+                        cell),
+                _ => throw new ArgumentException("Unknown index type for bounded call")
             };
 
         /// <summary>
@@ -3468,6 +3519,17 @@ namespace TED {
                         gi,
                         cell1, cell2),
                 _ => throw new ArgumentException("Unknown index type")
+            };
+
+        internal override Call MakeBoundedIndexCall<TKey>(TableIndex index, IPattern pattern, ValueCell<TKey> cell)
+            => index switch
+            {
+                BPlusTreeIndex<(T1, T2, T3, T4, T5, T6), TKey> oi =>
+                    new TableCallBoundedWithBPlusTreeIndex<TKey, T1, T2, T3, T4, T5, T6>(this,
+                        (Pattern<T1, T2, T3, T4, T5, T6>)pattern,
+                        oi,
+                        cell),
+                _ => throw new ArgumentException("Unknown index type for bounded call")
             };
 
         /// <summary>
@@ -4058,6 +4120,17 @@ namespace TED {
                         gi,
                         cell1, cell2),
                 _ => throw new ArgumentException("Unknown index type")
+            };
+
+        internal override Call MakeBoundedIndexCall<TKey>(TableIndex index, IPattern pattern, ValueCell<TKey> cell)
+            => index switch
+            {
+                BPlusTreeIndex<(T1, T2, T3, T4, T5, T6, T7), TKey> oi =>
+                    new TableCallBoundedWithBPlusTreeIndex<TKey, T1, T2, T3, T4, T5, T6, T7>(this,
+                        (Pattern<T1, T2, T3, T4, T5, T6, T7>)pattern,
+                        oi,
+                        cell),
+                _ => throw new ArgumentException("Unknown index type for bounded call")
             };
 
         /// <summary>
@@ -4686,6 +4759,17 @@ namespace TED {
                         gi,
                         cell1, cell2),
                 _ => throw new ArgumentException("Unknown index type")
+            };
+
+        internal override Call MakeBoundedIndexCall<TKey>(TableIndex index, IPattern pattern, ValueCell<TKey> cell)
+            => index switch
+            {
+                BPlusTreeIndex<(T1, T2, T3, T4, T5, T6, T7, T8), TKey> oi =>
+                    new TableCallBoundedWithBPlusTreeIndex<TKey, T1, T2, T3, T4, T5, T6, T7, T8>(this,
+                        (Pattern<T1, T2, T3, T4, T5, T6, T7, T8>)pattern,
+                        oi,
+                        cell),
+                _ => throw new ArgumentException("Unknown index type for bounded call")
             };
 
         /// <summary>

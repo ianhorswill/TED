@@ -27,6 +27,7 @@ namespace TED.Tables
 
         /// <summary>
         /// Delegate to generate calls for this table given a goal's IPattern.
+        /// This has to be a delegate because the number of columns being indexed isn't known until instantiation.
         /// </summary>
         protected CallGenerator GenerateCall;
 
@@ -69,7 +70,9 @@ namespace TED.Tables
         internal abstract void Clear();
 
         /// <summary>
-        /// Forcibly rebuild the index
+        /// Forcibly rebuild the index from the table's current rows, discarding whatever it held before.
+        /// Implementations must clear themselves first: callers (e.g. Table.ForceReclamation, Table.EndRebuild)
+        /// rely on this after the table's rows have been compacted or replaced.
         /// </summary>
         // ReSharper disable once UnusedMemberInSuper.Global
         internal abstract void Reindex();
@@ -119,6 +122,9 @@ namespace TED.Tables
         /// Make a call using arguments p and this index.
         /// </summary>
         internal Call MakeCall(IPattern p) => GenerateCall(p);
+
+        internal virtual Call MakeBoundedCall(TablePredicate p, IPattern args) =>
+            throw new ArgumentException("Attempt to make a bounded, indexed call on an index that does not support ordered enumeration.");
 
         public int CompareTo(TableIndex? other)
         {

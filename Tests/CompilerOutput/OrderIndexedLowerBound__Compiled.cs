@@ -1,0 +1,70 @@
+// ReSharper disable InconsistentNaming
+// ReSharper disable JoinDeclarationAndInitializer
+// ReSharper disable RedundantUsingDirective
+using System;
+using TED;
+using TED.Interpreter;
+using TED.Compiler;
+using TED.Tables;
+
+#pragma warning disable 0164,8618,8600,8620
+
+// ReSharper disable once CheckNamespace
+namespace CompilerTests
+
+{
+    [CompiledHelpersFor("OrderIndexedLowerBound")]
+    public class OrderIndexedLowerBound__Compiled : TED.Compiler.CompiledTEDProgram
+    {
+
+        public static void result__CompiledUpdate()
+        {
+            result.BeginRebuild();
+            try
+            {
+                // result[in x].If(t[out x,out bounded y])
+                try
+                {
+                    int x;
+                    int y;
+
+                    // t[out x,out bounded y]
+                    var enum__0 = t__1.EnumerateFrom(8, false);
+                    if (enum__0.Row != Table.NoRow) goto match__0;
+                    goto end;
+                    restart__0:
+                    if (!enum__0.Next()) goto end;
+                    match__0:
+                    ref var data__0 = ref t.Data[enum__0.Row];
+                    y = data__0.Item2;
+                    x = data__0.Item1;
+
+                    // Write [in x]
+                    result.RebuildRowNonUnique(x);
+                    goto restart__0;
+                }
+                catch (Exception _ruleException) { result.ThrowDeferred(_ruleException); }
+
+                end:;
+            }
+            finally
+            {
+                result.EndRebuild();
+            }
+        }
+
+        public override void Link(TED.Program program)
+        {
+            program["result"].CompiledRules = (Action)result__CompiledUpdate;
+            t = (Table<ValueTuple<int,int>>)program["t"].TableUntyped;
+            t__1 = (BPlusTreeIndex<ValueTuple<int,int>,int>)t.IndexFor(1);
+            result = (Table<int>)program["result"].TableUntyped;
+        }
+
+        public static Table<ValueTuple<int,int>> t;
+        public static BPlusTreeIndex<ValueTuple<int,int>,int> t__1;
+        public static Table<int> result;
+    }
+
+}
+#pragma warning restore 0164,8618,8600,8620

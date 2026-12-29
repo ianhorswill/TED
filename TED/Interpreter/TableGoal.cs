@@ -41,7 +41,7 @@ namespace TED.Interpreter
         /// <summary>
         /// Add a "fact" (rule with no subgoals) to the predicate
         /// IMPORTANT: this is different from adding the data directly using AddRow!
-        /// A TablePredicate can either either rules (including facts) or you can add data manually
+        /// A TablePredicate can either contain rules (including facts) or you can add data manually
         /// using AddRow, but not both.
         /// </summary>
         public void Fact() => If();
@@ -147,6 +147,10 @@ namespace TED.Interpreter
             if (TablePredicate.Unique && pattern.IsInstantiated)
                 return new TableCallUsingRowSet<T1, T2>(tablePredicate, pattern);
 
+            var orderedIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanEnumerateOrdered(pattern));
+            if (orderedIndex != null)
+                return orderedIndex.MakeBoundedCall(tablePredicate, pattern);
+
             var bestIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanMatchOn(pattern));
             if (bestIndex != null)
                 return bestIndex.MakeCall(pattern);
@@ -218,6 +222,10 @@ namespace TED.Interpreter
             var tablePredicate = (TablePredicate<T1, T2, T3>)TablePredicate;
             if (TablePredicate.Unique && pattern.IsInstantiated)
                 return new TableCallUsingRowSet<T1, T2, T3>(tablePredicate, pattern);
+
+            var orderedIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanEnumerateOrdered(pattern));
+            if (orderedIndex != null)
+                return orderedIndex.MakeBoundedCall(tablePredicate, pattern);
 
             var bestIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanMatchOn(pattern));
             if (bestIndex != null)
@@ -296,6 +304,10 @@ namespace TED.Interpreter
             var tablePredicate = (TablePredicate<T1, T2, T3, T4>)TablePredicate;
             if (TablePredicate.Unique && pattern.IsInstantiated)
                 return new TableCallUsingRowSet<T1, T2, T3, T4>(tablePredicate, pattern);
+
+            var orderedIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanEnumerateOrdered(pattern));
+            if (orderedIndex != null)
+                return orderedIndex.MakeBoundedCall(tablePredicate, pattern);
 
             var bestIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanMatchOn(pattern));
             if (bestIndex != null)
@@ -381,6 +393,10 @@ namespace TED.Interpreter
             var tablePredicate = (TablePredicate<T1, T2, T3, T4, T5>)TablePredicate;
             if (TablePredicate.Unique && pattern.IsInstantiated)
                 return new TableCallUsingRowSet<T1, T2, T3, T4, T5>(tablePredicate, pattern);
+
+            var orderedIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanEnumerateOrdered(pattern));
+            if (orderedIndex != null)
+                return orderedIndex.MakeBoundedCall(tablePredicate, pattern);
 
             var bestIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanMatchOn(pattern));
             if (bestIndex != null)
@@ -473,6 +489,10 @@ namespace TED.Interpreter
             var tablePredicate = (TablePredicate<T1, T2, T3, T4, T5, T6>)TablePredicate;
             if (TablePredicate.Unique && pattern.IsInstantiated)
                 return new TableCallUsingRowSet<T1, T2, T3, T4, T5, T6>(tablePredicate, pattern);
+
+            var orderedIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanEnumerateOrdered(pattern));
+            if (orderedIndex != null)
+                return orderedIndex.MakeBoundedCall(tablePredicate, pattern);
 
             var bestIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanMatchOn(pattern));
             if (bestIndex != null)
@@ -572,6 +592,10 @@ namespace TED.Interpreter
             if (TablePredicate.Unique && pattern.IsInstantiated)
                 return new TableCallUsingRowSet<T1, T2, T3, T4, T5, T6, T7>(tablePredicate, pattern);
 
+            var orderedIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanEnumerateOrdered(pattern));
+            if (orderedIndex != null)
+                return orderedIndex.MakeBoundedCall(tablePredicate, pattern);
+
             var bestIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanMatchOn(pattern));
             if (bestIndex != null)
                 return bestIndex.MakeCall(pattern);
@@ -593,7 +617,7 @@ namespace TED.Interpreter
     }
 
     /// <summary>
-    /// Abstract syntax tree representing a call to a 8-argument TablePredicate
+    /// Abstract syntax tree representing a call to an 8-argument TablePredicate
     /// </summary>
     /// <typeparam name="T1">Type of predicate's first argument</typeparam>
     /// <typeparam name="T2">Type of predicate's second argument</typeparam>
@@ -675,6 +699,10 @@ namespace TED.Interpreter
             var tablePredicate = (TablePredicate<T1, T2, T3, T4, T5, T6, T7, T8>)TablePredicate;
             if (TablePredicate.Unique && pattern.IsInstantiated)
                 return new TableCallUsingRowSet<T1, T2, T3, T4, T5, T6, T7, T8>(tablePredicate, pattern);
+
+            var orderedIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanEnumerateOrdered(pattern));
+            if (orderedIndex != null)
+                return orderedIndex.MakeBoundedCall(tablePredicate, pattern);
 
             var bestIndex = TablePredicate.TableUntyped.Indices.FirstOrDefault(i => i.CanMatchOn(pattern));
             if (bestIndex != null)

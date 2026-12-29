@@ -3,7 +3,6 @@ using System.Collections;
 using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
-using TED.Interpreter;
 using System.Runtime.CompilerServices;
 
 namespace TED.Tables
@@ -34,9 +33,12 @@ namespace TED.Tables
         // - nextRow.Length == table.data.length
         //
 
+        /// <summary>
+        /// Enumerates the keys in the index
+        /// </summary>
         public IEnumerable<TColumn> Keys => new KeyEnumeration(this);
 
-        public struct KeyEnumeration : IEnumerable<TColumn>
+        private readonly struct KeyEnumeration : IEnumerable<TColumn>
         {
             private readonly GeneralIndex<TRow, TColumn> index;
 
@@ -55,7 +57,8 @@ namespace TED.Tables
                 return GetEnumerator();
             }
         }
-        public struct KeyEnumerator : IEnumerator<TColumn>
+
+        private struct KeyEnumerator : IEnumerator<TColumn>
         {
             private int bucket;
             private readonly (TColumn key, uint firstRow, int)[] buckets;
@@ -85,9 +88,12 @@ namespace TED.Tables
             { }
         }
 
+        /// <summary>
+        /// Enumerates the keys in the index along with the number of rows that have that key
+        /// </summary>
         public IEnumerable<(TColumn, int)> CountsByKey => new KeyCountEnumeration(this);
 
-        public struct KeyCountEnumeration : IEnumerable<(TColumn,int)>
+        private readonly struct KeyCountEnumeration : IEnumerable<(TColumn,int)>
         {
             private readonly GeneralIndex<TRow, TColumn> index;
 
@@ -106,7 +112,8 @@ namespace TED.Tables
                 return GetEnumerator();
             }
         }
-        public struct KeyCountEnumerator : IEnumerator<(TColumn,int)>
+
+        private struct KeyCountEnumerator : IEnumerator<(TColumn,int)>
         {
             private int bucket;
             private readonly (TColumn key, uint firstRow, int count)[] buckets;
@@ -136,9 +143,12 @@ namespace TED.Tables
             { }
         }
 
+        /// <summary>
+        /// Enumerates the keys of the table, along with their first row and counts.
+        /// </summary>
         public IEnumerable<(TColumn key, uint firstRow, int count)> KeyInfo => new KeyInfoEnumeration(this);
 
-        public struct KeyInfoEnumeration : IEnumerable<(TColumn,uint,int)>
+        private readonly struct KeyInfoEnumeration : IEnumerable<(TColumn,uint,int)>
         {
             private readonly GeneralIndex<TRow, TColumn> index;
 
@@ -157,7 +167,8 @@ namespace TED.Tables
                 return GetEnumerator();
             }
         }
-        public struct KeyInfoEnumerator : IEnumerator<(TColumn,uint, int)>
+
+        private struct KeyInfoEnumerator : IEnumerator<(TColumn,uint, int)>
         {
             private int bucket;
             private readonly (TColumn key, uint firstRow, int count)[] buckets;
@@ -214,7 +225,7 @@ namespace TED.Tables
         private uint[]? previousRow;
 
         /// <summary>
-        /// Number keys that have been completely removed since we last reindexed.
+        /// Number keys that have been completely removed since we last re-indexed.
         /// We need to track this since it's possible for the table to fill with deletions, making lookups loop infinitely.
         /// </summary>
         private int completeDeletions;
@@ -267,7 +278,6 @@ namespace TED.Tables
             if (previousRow != null)
                 return;
             previousRow = new uint[NextRow.Length];
-            Clear();
             Reindex();
         }
 
@@ -324,7 +334,6 @@ namespace TED.Tables
         {
             if (completeDeletions > Buckets.Length / 4)
             {
-                Clear();
                 Reindex();
                 return; // Reindex calls Add, so we don't want to fall through to Add after finishing reindexing
             }
@@ -428,11 +437,11 @@ namespace TED.Tables
         }
 
         /// <summary>
-        /// Add all the rows in the table to the index.
-        /// Call Clear() first.
+        /// Clear the index and re-add every row of the table.
         /// </summary>
         internal override void Reindex()
         {
+            Clear();
             completeDeletions = 0;
             // Build the initial index
             for (var i = 0u; i < table.Length; i++)
@@ -460,9 +469,20 @@ namespace TED.Tables
         }
     }
 
+    /// <summary>
+    /// Provides an untyped interface to general indices.
+    /// </summary>
+    /// <typeparam name="TColumn"></typeparam>
     public interface IGeneralIndex<TColumn>
     {
+        /// <summary>
+        /// Enumerates the keys in the index
+        /// </summary>
         public IEnumerable<TColumn> Keys { get; }
+
+        /// <summary>
+        /// Enumerates the keys in the index along with the number of rows that have that key
+        /// </summary>
         public IEnumerable<(TColumn, int)> CountsByKey { get; }
     }
 }

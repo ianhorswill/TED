@@ -36,6 +36,7 @@ namespace Tests
             var comp = new Compiler(program, "CompilerTests", CompilerOutputFolder());
             comp.GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             R.ForceRecompute();
             var compiledResult = R.ToArray();
             CollectionAssert.AreEqual(interpretedResult, compiledResult);
@@ -58,6 +59,7 @@ namespace Tests
             var comp = new Compiler(program, "CompilerTests", CompilerOutputFolder());
             comp.GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             program.Update();
             program.Update();
             var compiledResult = R.ToArray();
@@ -81,6 +83,7 @@ namespace Tests
             var comp = new Compiler(program, "CompilerTests", CompilerOutputFolder());
             comp.GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             R.ForceRecompute();
             var compiledResult = R.ToArray();
             CollectionAssert.AreEqual(interpretedResult, compiledResult);
@@ -103,6 +106,7 @@ namespace Tests
             var comp = new Compiler(program, "CompilerTests", CompilerOutputFolder());
             comp.GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             R.ForceRecompute();
             var compiledResult = R.ToArray();
             CollectionAssert.AreEqual(interpretedResult, compiledResult);
@@ -132,6 +136,7 @@ namespace Tests
             CollectionAssert.AreEqual(NextDay.ToArray(), interpreted);
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Mapped.ForceRecompute();
             CollectionAssert.AreEqual(NextDay.ToArray(), Mapped.ToArray());
         }
@@ -153,6 +158,7 @@ namespace Tests
             var interpreted = Q.ToArray();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Q.ForceRecompute();
             var compiled = Q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -175,10 +181,148 @@ namespace Tests
             var interpreted = Q.ToArray();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Q.ForceRecompute();
             var compiled = Q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
         }
+
+        #region Bounded queries on ordered indices
+        /// <summary>
+        /// Run <paramref name="result"/> interpreted, then compiled, and check they agree.
+        /// </summary>
+        private void AssertCompiledMatchesInterpreted<TRow>(Simulation program, TablePredicate result, Func<TRow[]> rows, TRow[] expected)
+        {
+            program.Update();
+            var interpreted = rows();
+            CollectionAssert.AreEquivalent(expected, interpreted, "interpreted result");
+            new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
+            Compiler.Link(program);
+            AssertLinked(program);
+            result.ForceRecompute();
+            CollectionAssert.AreEqual(interpreted, rows(), "compiled result differs from interpreted");
+        }
+
+        /// <summary>Rows (i+j, j) for i, j in 0..9, with an ordered index on the second column.</summary>
+        private static TablePredicate<int, int> OrderedTable(Var<int> x, Var<int> y)
+        {
+            var t = new TablePredicate<int, int>("t", x, y.Ordered);
+            for (var i = 0; i < 10; i++)
+            for (var j = 0; j < 10; j++)
+                t.AddRow(i + j, j);
+            return t;
+        }
+
+        [TestMethod]
+        public void OrderIndexedLowerBound()
+        {
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var program = new Simulation(nameof(OrderIndexedLowerBound));
+            program.BeginPredicates();
+            var t = OrderedTable(x, y);
+            var result = Predicate("result", x).If(t[x, y > 8]);
+            program.EndPredicates();
+            AssertCompiledMatchesInterpreted(program, result, result.ToArray, Enumerable.Range(9, 10).ToArray());
+        }
+
+        [TestMethod]
+        public void OrderIndexedUpperBound()
+        {
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var program = new Simulation(nameof(OrderIndexedUpperBound));
+            program.BeginPredicates();
+            var t = OrderedTable(x, y);
+            var exclusive = Predicate("exclusive", x, y).If(t[x, y < 2]);
+            var inclusive = Predicate("inclusive", x, y).If(t[x, y <= 2]);
+            program.EndPredicates();
+            var expectedExclusive = Enumerable.Range(0, 10).SelectMany(i => Enumerable.Range(0, 2).Select(j => (i + j, j))).ToArray();
+            var expectedInclusive = Enumerable.Range(0, 10).SelectMany(i => Enumerable.Range(0, 3).Select(j => (i + j, j))).ToArray();
+            program.Update();
+            CollectionAssert.AreEquivalent(expectedInclusive, inclusive.ToArray());
+            AssertCompiledMatchesInterpreted(program, exclusive, exclusive.ToArray, expectedExclusive);
+            inclusive.ForceRecompute();
+            CollectionAssert.AreEquivalent(expectedInclusive, inclusive.ToArray(), "compiled inclusive result");
+        }
+
+        [TestMethod]
+        public void OrderIndexedRange()
+        {
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var program = new Simulation(nameof(OrderIndexedRange));
+            program.BeginPredicates();
+            var t = OrderedTable(x, y);
+            var result = Predicate("result", x, y).If(t[x, (y >= 3) < 7]);
+            program.EndPredicates();
+            var expected = Enumerable.Range(0, 10).SelectMany(i => Enumerable.Range(3, 4).Select(j => (i + j, j))).ToArray();
+            AssertCompiledMatchesInterpreted(program, result, result.ToArray, expected);
+        }
+
+        [TestMethod]
+        public void OrderIndexedVariableBound()
+        {
+            // The bound comes from a variable bound by an earlier goal, so it changes from one solution to the next.
+            var a = (Var<int>)"a";
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var program = new Simulation(nameof(OrderIndexedVariableBound));
+            program.BeginPredicates();
+            var t = OrderedTable(x, y);
+            var thresholds = Predicate("thresholds", new[] { 7, 8, 9 }, "a");
+            var result = Predicate("result", a, x).If(thresholds[a], t[x, y > a]);
+            program.EndPredicates();
+            var expected = new[] { 7, 8, 9 }
+                .SelectMany(threshold => Enumerable.Range(0, 10).SelectMany(i => Enumerable.Range(threshold + 1, 9 - threshold).Select(j => (threshold, i + j))))
+                .ToArray();
+            AssertCompiledMatchesInterpreted(program, result, result.ToArray, expected);
+        }
+
+        [TestMethod]
+        public void OrderIndexedRangeThreeColumns()
+        {
+            // The indexed column is in the middle, and another argument still has to be matched against each row.
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var z = (Var<int>)"z";
+            var program = new Simulation(nameof(OrderIndexedRangeThreeColumns));
+            program.BeginPredicates();
+            var t = new TablePredicate<int, int, int>("t", x, y.Ordered, z);
+            for (var i = 0; i < 10; i++)
+            for (var j = 0; j < 10; j++)
+                t.AddRow(i + j, j, i % 3);
+            var result = Predicate("result", x, y).If(t[x, (y > 2) <= 5, 1]);
+            program.EndPredicates();
+            var expected = Enumerable.Range(0, 10).Where(i => i % 3 == 1)
+                .SelectMany(i => Enumerable.Range(3, 3).Select(j => (i + j, j))).ToArray();
+            AssertCompiledMatchesInterpreted(program, result, result.ToArray, expected);
+        }
+
+        [TestMethod]
+        public void BoundedVariableSourceExpressionThrows()
+        {
+            // A bounded variable is a constraint, not a value, so there's no C# expression for it.  The compiler
+            // compiles bounds from the argument's MatchOperation instead and must never ask for this.
+            var x = (Var<int>)"x";
+            var compiler = new Compiler(new Program(nameof(BoundedVariableSourceExpressionThrows)), "CompilerTests", "Unused", TextWriter.Null);
+            foreach (var bounded in new[] { x > 5, x <= 5, x.InClosedOpen(3, 10) })
+                Assert.ThrowsExactly<InvalidOperationException>(() => bounded.ToSourceExpression(compiler));
+        }
+
+        [TestMethod]
+        public void OrderIndexedUpperBoundEmptyTable()
+        {
+            var x = (Var<int>)"x";
+            var y = (Var<int>)"y";
+            var program = new Simulation(nameof(OrderIndexedUpperBoundEmptyTable));
+            program.BeginPredicates();
+            var t = new TablePredicate<int, int>("t", x, y.Ordered);
+            var result = Predicate("result", x).If(t[x, y < 5]);
+            program.EndPredicates();
+            AssertCompiledMatchesInterpreted(program, result, result.ToArray, Array.Empty<int>());
+        }
+        #endregion
 
         [TestMethod]
         public void EvalWrite()
@@ -198,6 +342,7 @@ namespace Tests
             var interpreted = Q.ToArray();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Q.ForceRecompute();
             var compiled = Q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -221,39 +366,42 @@ namespace Tests
             var interpreted = result.ToArray();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             result.ForceRecompute();
             var compiled = result.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
         }
 
-        //[TestMethod]
-        //public void EvalWriteRangeBounded()
-        //{
-        //    var program = new Simulation(nameof(EvalWriteRangeBounded));
-        //    program.BeginPredicates();
-        //    var person = (Var<string>)"person";
-        //    var age = (Var<int>)"age";
-        //    var t = new TablePredicate<string, int>("t", person, age);
-        //    t.AddRows([
-        //        ("fred", 18),
-        //        ("jane", 21),
-        //        ("morris", 70),
-        //        ("jeet", 36),
-        //        ("jaime", 25),
-        //        ("myra", 40),
-        //        ("jesus", 55)
-        //    ]);
+        [TestMethod]
+        public void EvalWriteRangeBounded()
+        {
+            var program = new Simulation(nameof(EvalWriteRangeBounded));
+            program.BeginPredicates();
+            var person = (Var<string>)"person";
+            var age = (Var<int>)"age";
+            var t = new TablePredicate<string, int>("t", person, age);
+            t.AddRows([
+                ("fred", 18),
+                ("jane", 21),
+                ("morris", 70),
+                ("jeet", 36),
+                ("jaime", 25),
+                ("myra", 40),
+                ("jesus", 55)
+            ]);
 
-        //    var result = Predicate("result", person).If(t[person, age.InClosedOpen(30, 50)]);
-        //    program.EndPredicates();
-        //    program.Update();
-        //    var interpreted = result.ToArray();
-        //    new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
-        //    Compiler.Link(program);
-        //    result.ForceRecompute();
-        //    var compiled = result.ToArray();
-        //    CollectionAssert.AreEqual(interpreted, compiled);
-        //}
+            var result = Predicate("result", person).If(t[person, age.InClosedOpen(30, 50)]);
+            program.EndPredicates();
+            program.Update();
+            var interpreted = result.ToArray();
+            CollectionAssert.AreEqual(new[] { "jeet", "myra" }, interpreted);
+            new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
+            Compiler.Link(program);
+            AssertLinked(program);
+            result.ForceRecompute();
+            var compiled = result.ToArray();
+            CollectionAssert.AreEqual(interpreted, compiled);
+        }
 
         [TestMethod]
         public void EvalRead()
@@ -273,6 +421,7 @@ namespace Tests
             var interpreted = Q.ToArray();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Q.ForceRecompute();
             var compiled = Q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -295,6 +444,7 @@ namespace Tests
             var comp = new Compiler(program, "CompilerTests", CompilerOutputFolder());
             comp.GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             R.ForceRecompute();
             var compiledResult = R.ToArray();
             CollectionAssert.AreEqual(interpretedResult, compiledResult);
@@ -319,6 +469,7 @@ namespace Tests
             var comp = new Compiler(program, "CompilerTests", CompilerOutputFolder());
             comp.GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             R.ForceRecompute();
             var compiledResult = R.ToArray();
             CollectionAssert.AreEqual(interpretedResult, compiledResult);
@@ -338,6 +489,7 @@ namespace Tests
             var comp = new Compiler(program, "CompilerTests", CompilerOutputFolder());
             comp.GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             P.ForceRecompute();
             var compiledResult = P.ToArray();
             CollectionAssert.AreEqual(new[] {1, 2}, compiledResult);
@@ -363,6 +515,7 @@ namespace Tests
             var interpreted = Q.ToArray();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Q.ForceRecompute();
             var compiled = Q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -384,6 +537,7 @@ namespace Tests
             var interpreted = Q.ToArray();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Q.ForceRecompute();
             var compiled = Q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -404,6 +558,7 @@ namespace Tests
             CollectionAssert.AreEqual(new [] { "odd", "even", "odd", "even", "odd", "even" }, interpreted);
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Q.ForceRecompute();
             var compiled = Q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -423,6 +578,7 @@ namespace Tests
             CollectionAssert.AreEqual(c, interpreted);
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Test.ForceRecompute();
             var compiled = Test.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -443,6 +599,7 @@ namespace Tests
             CollectionAssert.AreEqual(new[]{1}, interpreted);
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Test.ForceRecompute();
             var compiled = Test.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -461,6 +618,7 @@ namespace Tests
             CollectionAssert.AreEqual(new[] {1 }, interpreted);
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             q.ForceRecompute();
             var compiled = q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -479,6 +637,7 @@ namespace Tests
             CollectionAssert.AreEqual(new[] { 1, 2, 3, 4, 5 }, interpreted);
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             q.ForceRecompute();
             var compiled = q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -504,6 +663,7 @@ namespace Tests
             Assert.AreEqual(("Jenny", 12.0f), rows[0]);
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             M.ForceRecompute();
             var compiled = M.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -539,6 +699,7 @@ namespace Tests
             CollectionAssert.AreEqual(new[] { 2, 4, 6, 8, 10 }, interpreted);
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             w.ForceRecompute();
             var compiled = w.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -558,6 +719,7 @@ namespace Tests
             program.EndPredicates();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             var counters = new int[5];
             for (var i = 0; i < 1000; i++)
             {
@@ -586,6 +748,7 @@ namespace Tests
             program.EndPredicates();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
 
             const int trials = 1000;
             var counters = new int[5];
@@ -626,6 +789,7 @@ namespace Tests
 
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Q.ForceRecompute();
             var compiled = Q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -663,6 +827,7 @@ namespace Tests
 
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Mapped.ForceRecompute();
             var compiled = Mapped.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -686,6 +851,7 @@ namespace Tests
             var interpreted = Q.ToArray();
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             Q.ForceRecompute();
             var compiled = Q.ToArray();
             CollectionAssert.AreEqual(interpreted, compiled);
@@ -704,11 +870,27 @@ namespace Tests
             Assert.Throws<Exception>(() => program.Update());
             new Compiler(program, "CompilerTests", CompilerOutputFolder()).GenerateSource();
             Compiler.Link(program);
+            AssertLinked(program);
             P.ForceRecompute();
             Assert.Throws<Exception>(program.Update);
         }
 
         #region Utilities
+        /// <summary>
+        /// Check that Compiler.Link actually installed compiled code for every rule-based table in the program.
+        /// Link silently does nothing if the generated class isn't in the test assembly, which happens for a new test
+        /// until a rebuild picks up the file its first run wrote to CompilerOutput.  Without this check the test
+        /// would then compare interpreted results against interpreted results and pass without testing anything.
+        /// </summary>
+        private static void AssertLinked(Program program)
+        {
+            var ruleTables = program.Tables.Where(t => t.UpdateMode == UpdateMode.Rules).ToArray();
+            Assert.AreNotEqual(0, ruleTables.Length, $"{program.Name} has no rule-based tables, so there is no compiled code to check");
+            foreach (var table in ruleTables)
+                Assert.IsNotNull(table.CompiledRules,
+                    $"No compiled code linked for {table.Name} in {program.Name}; rebuild the tests so {program.Name}__Compiled.cs is included");
+        }
+
         string CompilerOutputFolder([CallerFilePath] string caller = null!) => Path.Combine(Path.GetDirectoryName(caller)!, "CompilerOutput");
 
         string ThisMethodName([CallerMemberName] string caller = null!) => caller;

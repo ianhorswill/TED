@@ -565,7 +565,8 @@ namespace TED.Tables
         /// Locate the first position (leaf handle and index within it) holding a key whose value is at the lower bound
         /// for <paramref name="value"/>: the first key with value &gt;= <paramref name="value"/> when
         /// <paramref name="inclusive"/> is true, or the first key with value &gt; <paramref name="value"/> otherwise.
-        /// If no such key exists the position is the end of the rightmost leaf.
+        /// The returned position always refers to a valid key, unless no such key exists, in which case the
+        /// leaf is <see cref="NoNode"/>.
         /// </summary>
         public (int leaf, int index) LowerBound(T value, bool inclusive)
         {
@@ -592,6 +593,11 @@ namespace TED.Tables
                     if (inclusive ? c < 0 : c <= 0) lo = mid + 1;
                     else hi = mid;
                 }
+                // The bound can fall just past the last key of this leaf (e.g. when it sits exactly on a
+                // leaf boundary, the separator search descends into the left leaf).  Slots at or beyond
+                // keyCount are stale, so normalize to the start of the next leaf (NoNode if this was the last).
+                if (lo >= keyCount[n])
+                    return (next[n], 0);
                 return (n, lo);
             }
         }
@@ -632,6 +638,13 @@ namespace TED.Tables
                 this.tree = tree;
                 leaf = start.leaf;
                 indexWithinLeaf = start.index;
+                // A start position at or past the end of its leaf (e.g. the empty root leaf of an empty tree)
+                // holds no valid key, so advance to the next leaf that has one, or to the end.
+                while (leaf != NoNode && indexWithinLeaf >= tree.keyCount[leaf])
+                {
+                    leaf = tree.next[leaf];
+                    indexWithinLeaf = 0;
+                }
                 Row = (leaf == NoNode) ? Table.NoRow : tree.Key(leaf, indexWithinLeaf);
             }
 
@@ -642,6 +655,10 @@ namespace TED.Tables
             /// <returns>True if successful (i.e. wasn't already at the last row).</returns>
             public bool Next()
             {
+                // Already past the end: stay there rather than indexing the arena with NoNode.
+                if (leaf == NoNode)
+                    return false;
+
                 if (++indexWithinLeaf >= tree.keyCount[leaf])
                 {
                     // Move to the start of the next node
@@ -678,6 +695,92 @@ namespace TED.Tables
             freeList = NoNode;
             count = 0;
             root = Rent(true);
+        }
+        #endregion
+
+        #region Validation
+        /// <summary>
+        /// Check the tree's structural invariants, throwing <see cref="InvalidOperationException"/> on the first
+        /// violation.  This walks the whole tree, so it is for tests and debugging only.  Checks:
+        ///   * every non-root node holds between minKeys and maxKeys keys; the root holds at most maxKeys, and at
+        ///     least one if it is internal
+        ///   * keys within each node are strictly increasing
+        ///   * every key in the subtree under child i of an internal node is &gt;= separator i-1 and &lt; separator i
+        ///   * each separator is exactly the minimum key of the subtree to its right (so separators never refer to
+        ///     keys that have been removed)
+        ///   * all leaves are at the same depth
+        ///   * the leaf chain visits exactly the leaves of the tree, left to right, and ends in NoNode
+        ///   * the number of keys equals <see cref="Count"/>
+        /// </summary>
+        /// <summary>
+        /// True if <paramref name="position"/> (as returned by <see cref="LowerBound"/>) refers to a key actually held
+        /// in its leaf, or is the end position (NoNode, 0).  For tests and debugging.
+        /// </summary>
+        internal bool IsValidPosition((int leaf, int index) position) =>
+            position.leaf == NoNode
+                ? position.index == 0
+                : position.index >= 0 && position.index < keyCount[position.leaf];
+
+        internal void Validate()
+        {
+            var leaves = new List<int>();
+            var leafDepth = -1;
+            var total = ValidateNode(root, true, null, null, 0, ref leafDepth, leaves);
+            if (total != count)
+                throw new InvalidOperationException($"Tree holds {total} keys but Count is {count}");
+
+            for (var i = 0; i < leaves.Count; i++)
+            {
+                var expectedNext = i + 1 < leaves.Count ? leaves[i + 1] : NoNode;
+                if (next[leaves[i]] != expectedNext)
+                    throw new InvalidOperationException(
+                        $"Leaf chain broken: next[{leaves[i]}] is {next[leaves[i]]} but should be {expectedNext}");
+            }
+        }
+
+        private int ValidateNode(int node, bool isRoot, uint? lowerInclusive, uint? upperExclusive, int depth,
+            ref int leafDepth, List<int> leaves)
+        {
+            var kc = keyCount[node];
+            if (kc > maxKeys)
+                throw new InvalidOperationException($"Node {node} holds {kc} keys, more than maxKeys {maxKeys}");
+            if (!isRoot && kc < minKeys)
+                throw new InvalidOperationException($"Non-root node {node} holds {kc} keys, fewer than minKeys {minKeys}");
+            if (isRoot && !isLeaf[node] && kc == 0)
+                throw new InvalidOperationException("Internal root has no keys");
+
+            for (var i = 0; i < kc; i++)
+            {
+                var k = Key(node, i);
+                if (i > 0 && CompareKeys(Key(node, i - 1), k) >= 0)
+                    throw new InvalidOperationException($"Keys of node {node} are not strictly increasing at {i}");
+                if (lowerInclusive.HasValue && CompareKeys(k, lowerInclusive.Value) < 0)
+                    throw new InvalidOperationException($"Key {k} in node {node} is below its separator {lowerInclusive}");
+                if (upperExclusive.HasValue && CompareKeys(k, upperExclusive.Value) >= 0)
+                    throw new InvalidOperationException($"Key {k} in node {node} is not below its separator {upperExclusive}");
+            }
+
+            if (isLeaf[node])
+            {
+                if (leafDepth < 0) leafDepth = depth;
+                else if (leafDepth != depth)
+                    throw new InvalidOperationException($"Leaf {node} is at depth {depth}, others at {leafDepth}");
+                leaves.Add(node);
+                return kc;
+            }
+
+            var total = 0;
+            for (var i = 0; i <= kc; i++)
+            {
+                var child = Child(node, i);
+                var lo = i == 0 ? lowerInclusive : Key(node, i - 1);
+                var hi = i == kc ? upperExclusive : Key(node, i);
+                total += ValidateNode(child, false, lo, hi, depth + 1, ref leafDepth, leaves);
+                if (i > 0 && MinKey(child) != Key(node, i - 1))
+                    throw new InvalidOperationException(
+                        $"Separator {Key(node, i - 1)} in node {node} is not the minimum {MinKey(child)} of the subtree to its right");
+            }
+            return total;
         }
         #endregion
 

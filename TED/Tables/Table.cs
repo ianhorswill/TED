@@ -512,7 +512,14 @@ namespace TED.Tables
             }
             CopyUsingCompactionMap(dataDestination, provenanceDestination);
             if (RowDeleted != null)
-                Array.Clear(RowDeleted, 0, RowDeleted.Length);
+            {
+                // RowDeleted is parallel to Data, so it has to grow with it.  The rows were just compacted, so
+                // none are deleted and nothing needs copying.
+                if (RowDeleted.Length < Data.Length)
+                    RowDeleted = new bool[Data.Length];
+                else
+                    Array.Clear(RowDeleted, 0, RowDeleted.Length);
+            }
         }
 
         /// <summary>
@@ -577,9 +584,9 @@ namespace TED.Tables
         }
 
         /// <summary>
-        /// For testing purposes only.
-        /// Force immediate removal of rows satisfying the ReclaimRowTest predicate, and compact the table to remove gaps.
-        /// This is unsafe because it doesn't reindex the table.
+        /// Force immediate removal of rows satisfying the ReclaimRowTest predicate, compact the table to remove gaps,
+        /// and rebuild the indices (row numbers change during compaction).
+        /// Called by DeleteRow once enough rows have been deleted.
         /// </summary>
         public override void ForceReclamation()
         {
